@@ -837,7 +837,14 @@ class Model:
                 # so this extracts the input/output at the end of each prompt.
                 # Move to CPU to decouple from device assignments, which can
                 # change between model reloads in multi-GPU configurations.
-                input = inputs[0][:, -1, :].detach().clone().cpu()
+                # Some MoE blocks (e.g. Qwen4-Exp) call their shared expert with the
+                # prompt and position dimensions flattened into one, so restore
+                # the prompt dimension before taking the last position.
+                module_input = inputs[0]
+                if module_input.dim() == 2:
+                    module_input = module_input.unflatten(0, (len(prompts), -1))
+                    outputs = outputs.unflatten(0, (len(prompts), -1))
+                input = module_input[:, -1, :].detach().clone().cpu()
                 output = outputs[:, -1, :].detach().clone().cpu()
 
                 # The modules associated with a component (e.g. expert MLPs)
