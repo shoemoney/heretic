@@ -31,7 +31,7 @@ tags:
 | Architecture | About 35B parameters in the language backbone, about 3B active per token, 256 routed experts across each of 40 layers, plus a roughly 20B-parameter n-gram table and a native multi-token prediction head |
 | Weight edit | Heretic directional ablation |
 | Download | Q4_K_M, Q6_K, IQ4_XS with WikiText-2 imatrix and NextN |
-| Other format | [MLX edition](https://huggingface.co/shoemoney/shoemoney-ai-mlx-uncensored-nsfw) |
+| Other format | [MLX edition](https://huggingface.co/shoemoney/qwen4-35b-a3b-shoemoney-ai-mlx-uncensored-nsfw) |
 
 ## What's different from stock
 
@@ -69,7 +69,7 @@ Start at a short context and increase it once you see the runtime's memory use. 
 Build llama.cpp with your GPU backend at revision `78ab1ed222410777bc1431254de47f2fae04428f` or use a compatible later build. Start with the release IQ4_XS and let llama.cpp choose how much to offload. [Qwen4 integration](https://github.com/ggml-org/llama.cpp/pull/33626)
 
 ```bash
-hf download shoemoney/shoemoney-ai-gguf-uncensored-nsfw \
+hf download shoemoney/qwen4-35b-a3b-shoemoney-ai-gguf-uncensored-nsfw \
   Qwen4-35B-A3B-IQ4_XS.gguf --local-dir ./qwen4
 ./build/bin/llama-cli -m ./qwen4/Qwen4-35B-A3B-IQ4_XS.gguf \
   -ngl auto -c 4096 -cnv --temp 0.7 --top-p 0.8 --top-k 20 \
@@ -160,6 +160,6 @@ Qwen for the base model, p-e-w for Heretic, mlx-community for the oQ4e reference
   author = {ShoeMoney},
   title = {ShoeMoney Qwen4-35B-A3B Abliterated (GGUF)},
   year = {2026},
-  url = {https://huggingface.co/shoemoney/shoemoney-ai-gguf-uncensored-nsfw}
+  url = {https://huggingface.co/shoemoney/qwen4-35b-a3b-shoemoney-ai-gguf-uncensored-nsfw}
 }
 ```

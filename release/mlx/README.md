@@ -31,7 +31,7 @@ tags:
 | Architecture | About 35B parameters in the language backbone, about 3B active per token, 256 routed experts across each of 40 layers, plus a roughly 20B-parameter n-gram table and a native multi-token prediction head |
 | Weight edit | Heretic directional ablation |
 | Download | oQ4e mixed-precision MLX with MTP |
-| Other format | [GGUF edition](https://huggingface.co/shoemoney/shoemoney-ai-gguf-uncensored-nsfw) |
+| Other format | [GGUF edition](https://huggingface.co/shoemoney/qwen4-35b-a3b-shoemoney-ai-gguf-uncensored-nsfw) |
 
 ## What's different from stock
 
@@ -58,7 +58,7 @@ Refusal counts describe the evaluation prompt set. KL measures how far the outpu
 Download the repo into your configured model directory and select it in oMLX. Use the Qwen4-capable oMLX 0.8.5 stack for Lightning MTP.
 
 ```bash
-hf download shoemoney/shoemoney-ai-mlx-uncensored-nsfw \
+hf download shoemoney/qwen4-35b-a3b-shoemoney-ai-mlx-uncensored-nsfw \
   --local-dir ~/models/ShoeMoney-Qwen4-oQ4e-MTP
 ```
 
@@ -152,6 +152,6 @@ Qwen for the base model, p-e-w for Heretic, mlx-community for the oQ4e reference
   author = {ShoeMoney},
   title = {ShoeMoney Qwen4-35B-A3B Abliterated (MLX)},
   year = {2026},
-  url = {https://huggingface.co/shoemoney/shoemoney-ai-mlx-uncensored-nsfw}
+  url = {https://huggingface.co/shoemoney/qwen4-35b-a3b-shoemoney-ai-mlx-uncensored-nsfw}
 }
 ```
