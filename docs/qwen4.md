@@ -1,0 +1,185 @@
+# Official Qwen4-MoE preparation
+
+Prepared for `Qwen/Qwen4-35B-A3B`, model type `qwen4_moe`, on 2026-12-04.
+No model was loaded or run, no weights downloaded, and no Mac contacted while
+preparing this support. Runtime compatibility, quality and peak memory are unproven.
+
+## Architecture and edit boundary
+
+Transformers 5.26.0 provides `Qwen4MoeForConditionalGeneration` and the text-only
+`Qwen4MoeForCausalLM`. The loader constructs the latter from `text_config` on meta,
+then reads local safetensors one tensor at a time into MPS. It maps
+`model.language_model.*` to `model.*`; it never constructs the vision tower or MTP.
+Missing language parameters fail closed. It does not use remote repository code.
+
+The 40 decoder layers alternate 30 DeltaNet writers (`linear_attn.out_proj`) and
+10 sparse-attention writers (`self_attn.o_proj`). The indexer is untouched.
+All layers also have `mlp.shared_expert.down_proj` and a fused
+`mlp.experts.down_proj` with shape `[256, 2048, 512]`.
+
+Unlike the Qwen4-Exp branch-mean path, official capture hooks the output of each
+`attn_hyper_connection`: its first result is the actual normalized, gated
+2048-wide mixed input, after PLE injection where present. Averaging the four raw
+branches would lose these input-dependent gates. The result has 41 entries for
+Heretic's existing direction indexing: entry zero duplicates the first mixed
+input; entry `i+1` is layer `i`. The residual gate and its injection gains are
+never edited. Gate hooks are removed even if generation fails.
+
+This fork's starting revision did not discover fused expert Parameters. Each fused
+down projection is now exposed as 256 Linear views sharing its storage, with an
+explicit routed forward using the existing gate/up tensor. Heretic can attach
+its ordinary per-writer LoRA adapters. The shared expert and attention writers
+use existing discovery. The export re-stacks down writers into their original
+fused tensor names, preserving the official checkpoint layout.
+
+Only those three writer families change. PLE (including every n-gram table),
+vision, MTP, embeddings, routers, indexers, lm_head and residual gates are copied
+from source shards unchanged. Export streams one shard at a time, copies source
+metadata, saves the standard tokenizer under `tokenizer-compat`, and changes only
+the generation metadata's EOS to the compatibility tokenizer's assistant EOS.
+Direct adapter export and in-app upload are refused: save the stock-layout merged
+folder first. This special path is intended for the Abliteration modifier;
+ARA's routed module-I/O capture has not been adapted.
+
+The approach was compared with the Apache-2.0 repository
+[synthetic0x/heretic-qwen4](https://github.com/synthetic0x/heretic-qwen4), inspected
+as source data only. No code from it was reused. This uses Heretic's existing
+row normalization and low-rank approximation, **not** that project's exact
+column-norm-preserving procedure or optimization settings.
+
+## Memory plan: unified memory is shared by CPU and GPU
+
+Header-derived BF16 tensor bytes:
+
+| Part | GB (decimal) | GiB |
+| --- | ---: | ---: |
+| Language, excluding n-gram table | 70.0752 | 65.2626 |
+| N-gram table (128 row shards) | 40.9609 | 38.1478 |
+| Vision | 0.8931 | 0.8318 |
+| MTP | 1.7172 | 1.5993 |
+| Full checkpoint | 113.6465 | 105.8416 |
+
+Putting 41 GB on CPU would not save physical RAM on an Apple Silicon Mac.
+Instead, `MappedEmbedding` maps the source files privately, read only in practice,
+and gathers just requested rows on CPU. The stock PLE implementation transfers
+only the resulting small tensor to MPS. The map is about 38.15 GiB of table
+address space; pages read are reclaimable file cache, not a pinned table copy.
+No 41 GB concatenation is made. Hash/normalization buffers remain present.
+
+Resident language weights are 65.26 GiB; rank-3 adapters for 10,320 writers add
+about 0.30 GiB in FP32. Expert views add no base-weight copies. Largest source
+shard is 3.717 GiB; allow about 8 GiB for export/serialization staging and a fused
+writer stack. A planning envelope is **76–86 GiB resident including runtime,
+allocator, OS and active file-cache pages** (65.56 + 2–8 staging + roughly 8–12
+other). That is a budget estimate, not a measured upper bound. A dedicated
+96 GiB machine is plausible with batch 1 and short contexts. Leave all other
+model jobs stopped. Do not disable the MPS allocator's protection limits.
+
+The 10,240 routed Linear adapters and eager sparse attention may be slow.
+MPS fallback/kernel support, allocator limits, page-cache behavior and the export
+peak must be measured on the first run. If the 96 GiB run hits memory pressure,
+stop and move to 128 GiB; do not claim this preparation proves a minimum machine
+size. Stock BF16 fully resident already needs 105.84 GiB before overhead, so
+128 GiB is the first usual Mac capacity that could hold all of it.
+
+## Tokenizer and thinking
+
+Keep the official repository's `tokenizer-compat` directory alongside the weights.
+It has `tokenizer.json`, `tokenizer_config.json`, `vocab.json`, `merges.txt` and
+`chat_template.jinja`; it needs no `trust_remote_code`. Compatibility tokenization
+can differ from the custom tiktoken tokenizer, even when rendered text agrees.
+
+Both abliteration capture/evaluation and conversion checks pass
+`reasoning_effort="off"`, so the template closes thinking before the answer.
+This avoids collecting directions or scoring refusals from a truncated reasoning
+trace. The other card settings are `low`, `high` and `xhigh`; they are not tested
+by this recipe. The tokenizer names `<|im_end|>` as EOS (248046 in the inspected
+compatibility files); the stock model config names 248044. Generation uses the
+tokenizer's EOS; the PLE hash configuration retains the stock values.
+
+## Owner's commands on a freed 96 GiB Mac
+
+These commands execute the model; they were not run during preparation. Start
+with Apple Silicon macOS supporting BF16 MPS, Python 3.11+ and `uv`. Use an existing
+checkout of this fork and the already verified local weights. Do not run this
+while an lmrw model job owns the Mac.
+
+```bash
+cd /path/to/heretic
+git fetch origin feat/qwen4-moe-official
+git switch feat/qwen4-moe-official
+# Refresh the lock ON THE MAC; the repository lock was deliberately not regenerated.
+# Override the default Linux CPU wheel index with the macOS PyPI torch wheels.
+uv lock --exclude-newer "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --index pytorch=https://pypi.org/simple
+uv sync --locked --no-dev --index pytorch=https://pypi.org/simple
+
+export HERETIC_MODEL=/Volumes/storage/models/Qwen4-35B-A3B
+export HERETIC_SAVE_DIRECTORY=/Volumes/storage/models/Qwen4-35B-A3B-own-heretic
+export HERETIC_CONFIG_FILE="$PWD/config.qwen4.toml"
+export PYTORCH_ENABLE_MPS_FALLBACK=1 # Permit small unsupported operations on CPU
+# These two environment values replace the clearly marked TOML path variables.
+uv run --locked --no-dev heretic
+```
+
+The config fixes batch size 1, bypassing the automatic batch probe. Heretic still
+loads the configured contrast/evaluation datasets and runs its usual optimization
+and trial-selection UI. Choose the desired trial, then Save (already configured).
+The destination must be new and outside the source folder. Keep source shards
+available through export. At the end, choose another trial, inspect the saved
+folder, or exit via Heretic's menu.
+
+Convert either the stock folder or the new stock-layout abliterated folder:
+
+```bash
+bash scripts/convert_qwen4_mlx.sh \
+  "$HERETIC_SAVE_DIRECTORY" \
+  /Volumes/storage/models/Qwen4-35B-A3B-own-mlx 4 8
+```
+
+Options: **default** `4 8` converts both sequentially; `4` or `8` converts one;
+`--help` shows usage; Ctrl-C exits. A new output root is required. The script
+refuses non-normal macOS memory pressure and detected lmrw model jobs before
+installing, converting or checking. It does not stop jobs. These checks observe
+current state; they do not reserve the host against other schedulers.
+
+It creates its own venv, pins `mlx==0.32.5`, installs mlx-lm PR 2141 using
+`git+https://github.com/ml-explore/mlx-lm.git@refs/pull/2141/head`, and records the
+resolved installation. That PR maps `qwen4_moe` to the `qwen4_exp` implementation.
+Its head is mutable; the installed Git revision is recorded by pip freeze.
+A staging directory links the source weights and uses the standard compatibility
+tokenizer at the root. Generation metadata is staged with the assistant EOS.
+The source is never modified. Conversion uses plain affine 4/8-bit, group size
+64, without a mixed quantization recipe. Each output must load, answer a short
+prompt and emit EOS before its token cap; a separate exact-DONE prompt must also
+end itself. Reaching a token cap fails the check instead of counting as stopping.
+A failed check leaves files for inspection and exits nonzero.
+
+Undo: remove the chosen conversion output root (venv, staging links, quantized
+folders and receipt); keep or remove the separate abliterated folder as desired.
+Revert the Mac's `uv.lock` if the local dependency refresh is no longer wanted.
+Neither script cleanup nor export removes the original BF16 source.
+
+## Preparation checks and limits
+
+Only the changed unit files were run, on tiny stand-ins and synthetic tensors:
+
+```bash
+PYTHONPATH=src /tmp/heretic-qwen4-tests/bin/python -m unittest discover -s tests -p test_qwen4.py
+# 4 tests, exit 0
+PYTHONPATH=src /tmp/heretic-qwen4-tests/bin/python -m unittest discover -s tests -p test_residual_streams.py
+# 5 tests, exit 0
+bash -n scripts/convert_qwen4_mlx.sh
+# exit 0; no script execution
+```
+
+Tests cover both writer layouts, fused routing equivalence, storage sharing,
+nontrivial gated residual capture and hook cleanup, cross-shard mapped lookups,
+stock-layout export, protected tensor equality and overwrite refusal. Ruff and
+Python compilation also check changed Python files. The disposable test env reuses
+installed CPU dependencies; it does not establish the future Mac dependency lock.
+
+Still unproven: native 5.26 loading of all real tensors; real PLE/hash conformance;
+MPS BF16 and sparse/DeltaNet kernel execution; PEFT behavior across the full
+10,320 writers; peak resident memory; tokenizer parity with custom code; refusal
+and capability metrics; full real-weight export/reload; macOS pressure/job guards;
+MLX dependency installation, conversion, load, spontaneous EOS and loop checks.

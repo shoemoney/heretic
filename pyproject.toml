@@ -25,7 +25,7 @@ classifiers = [
 ]
 dependencies = [
     "accelerate~=1.15",
-    "bitsandbytes~=0.50",
+    "bitsandbytes~=0.50; platform_system != 'Darwin'",
     "datasets~=5.0",
     "huggingface-hub~=1.33",
     "immutabledict~=4.3",
@@ -44,7 +44,7 @@ dependencies = [
     "torch",  # version deliberately unspecified
     "torchvision",  # version deliberately unspecified
     "tqdm~=4.70",
-    "transformers[kernels]~=5.18",
+    "transformers[kernels]~=5.26.0",
 ]
 
 [dependency-groups]

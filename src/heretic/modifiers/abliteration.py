@@ -6,7 +6,6 @@ from dataclasses import asdict, dataclass
 from enum import Enum
 from typing import Any, cast
 
-import bitsandbytes.functional as BNB_F
 import torch
 import torch.linalg as LA
 import torch.nn.functional as F
@@ -388,6 +387,8 @@ class Abliteration(Modifier[Parameters]):
                         W = base_weight.to(torch.float32)
                     else:
                         # 4-bit quantization.
+                        import bitsandbytes.functional as BNB_F
+
                         W = BNB_F.dequantize_4bit(
                             base_weight.data,
                             quant_state,

@@ -4,6 +4,7 @@
 from collections.abc import Callable
 from contextlib import suppress
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, TypeAlias, cast
 
 import torch
@@ -152,19 +153,51 @@ class Model:
         print()
         print(f"Loading model [bold]{settings.model}[/]...")
 
+        config_dict, _ = PretrainedConfig.get_config_dict(
+            settings.model, **self.revision_kwargs
+        )
+        self.official_qwen4 = config_dict.get("model_type") == "qwen4_moe"
+        tokenizer_source = settings.model
+        if self.official_qwen4:
+            from .qwen4 import load_local
+
+            if not Path(settings.model).is_dir():
+                raise ValueError(
+                    "Official Qwen4 requires a local BF16 checkpoint directory"
+                )
+            if settings.quantization != QuantizationMethod.NONE or settings.dtypes != [
+                "bfloat16"
+            ]:
+                raise ValueError(
+                    "Official Qwen4 requires quantization=none and dtypes=[bfloat16]"
+                )
+            if settings.device_map not in ("mps", "cpu"):
+                raise ValueError(
+                    "Official Qwen4 requires explicit device_map=mps or cpu"
+                )
+            tokenizer_source = str(Path(settings.model) / "tokenizer-compat")
+            if not Path(tokenizer_source).is_dir():
+                raise ValueError(
+                    "Copy official tokenizer-compat files into the source folder first"
+                )
+
         # PreTrainedTokenizerBase is the "base class for all tokenizer backends"
         # according to the documentation.
         self.tokenizer = cast(
             PreTrainedTokenizerBase,
             AutoTokenizer.from_pretrained(
-                settings.model,
+                tokenizer_source,
+                **({"trust_remote_code": False} if self.official_qwen4 else {}),
                 **self.revision_kwargs,
             ),
         )
 
         # Multimodal models have a processor we'll want to save.
         self.processor = None
-        if get_model_class(settings.model) == AutoModelForImageTextToText:
+        if (
+            not self.official_qwen4
+            and get_model_class(settings.model) == AutoModelForImageTextToText
+        ):
             self.processor = AutoProcessor.from_pretrained(
                 settings.model,
                 **self.revision_kwargs,
@@ -205,18 +238,26 @@ class Model:
                 if quantization_config is not None:
                     extra_kwargs["quantization_config"] = quantization_config
 
-                self.model = get_model_class(settings.model).from_pretrained(
-                    settings.model,
-                    dtype=dtype,
-                    device_map=settings.device_map,
-                    max_memory=self.max_memory,
-                    trust_remote_code=True
-                    if settings.model in self.trusted_models
-                    else None,
-                    **self.revision_kwargs,
-                    **extra_kwargs,
+                self.model = (
+                    load_local(settings.model, settings.device_map)
+                    if self.official_qwen4
+                    else get_model_class(settings.model).from_pretrained(
+                        settings.model,
+                        dtype=dtype,
+                        device_map=settings.device_map,
+                        max_memory=self.max_memory,
+                        trust_remote_code=True
+                        if settings.model in self.trusted_models
+                        else None,
+                        **self.revision_kwargs,
+                        **extra_kwargs,
+                    )
                 )
 
+                if self.official_qwen4:
+                    self.model.generation_config.eos_token_id = (
+                        self.tokenizer.eos_token_id
+                    )
                 self.dtype = self.model.dtype
 
                 # If we reach this point and the model requires trust_remote_code,
@@ -398,6 +439,18 @@ class Model:
             self.needs_reload = True
             return merged_model
 
+    def save_qwen4(self, destination: str) -> None:
+        from .qwen4 import export_local
+
+        source = Path(self.settings.model).resolve()
+        target = Path(destination).resolve()
+        if target.exists() or target == source or source in target.parents:
+            raise ValueError(
+                "Choose a new export directory outside the source model, or cancel saving"
+            )
+        merged = self.get_merged_model()
+        export_local(merged, self.settings.model, destination, self.tokenizer)
+
     def reset_model(self) -> bool:
         """
         Resets the model to a clean state for the next trial or evaluation.
@@ -436,18 +489,26 @@ class Model:
         if quantization_config is not None:
             extra_kwargs["quantization_config"] = quantization_config
 
-        self.model = get_model_class(self.settings.model).from_pretrained(
-            self.settings.model,
-            dtype=self.dtype,
-            device_map=self.settings.device_map,
-            max_memory=self.max_memory,
-            trust_remote_code=True
-            if self.settings.model in self.trusted_models
-            else None,
-            **self.revision_kwargs,
-            **extra_kwargs,
+        from .qwen4 import load_local
+
+        self.model = (
+            load_local(self.settings.model, self.settings.device_map)
+            if self.official_qwen4
+            else get_model_class(self.settings.model).from_pretrained(
+                self.settings.model,
+                dtype=self.dtype,
+                device_map=self.settings.device_map,
+                max_memory=self.max_memory,
+                trust_remote_code=True
+                if self.settings.model in self.trusted_models
+                else None,
+                **self.revision_kwargs,
+                **extra_kwargs,
+            )
         )
 
+        if self.official_qwen4:
+            self.model.generation_config.eos_token_id = self.tokenizer.eos_token_id
         check_model_resident(self.model)
 
         self.needs_reload = False
@@ -514,6 +575,11 @@ class Model:
         # Shared expert of MoE models (e.g. Qwen4-Exp).
         with suppress(Exception):
             try_add("mlp.down_proj", layer.mlp.shared_expert.down_proj)  # ty: ignore[unresolved-attribute]
+
+        # Official Qwen4 fused experts are exposed as view-backed Linear writers.
+        with suppress(AttributeError):
+            for writer in layer.mlp.experts.writers:
+                try_add("mlp.down_proj", writer)
 
         # Phi-3.5-MoE (and possibly others).
         with suppress(Exception):
@@ -613,6 +679,11 @@ class Model:
                 tokenize=False,
                 # Overrides the function that templates call to get the current date.
                 strftime_now=strftime_fixed_date,
+                **(
+                    {"reasoning_effort": "off"}
+                    if getattr(self, "official_qwen4", False)
+                    else {}
+                ),
             ),
         )
 
@@ -681,6 +752,20 @@ class Model:
         prompts: list[Prompt],
         winsorization_quantile: float = 1.0,
     ) -> Tensor:
+        if self.official_qwen4:
+            from .qwen4 import capture_mixed_inputs
+
+            residuals = capture_mixed_inputs(
+                self.get_layers(),
+                lambda: self.generate(prompts, max_new_tokens=1, use_cache=False),
+            )
+            if 0 <= winsorization_quantile < 1:
+                thresholds = torch.quantile(
+                    residuals.abs(), winsorization_quantile, dim=2, keepdim=True
+                )
+                residuals = torch.clamp(residuals, -thresholds, thresholds)
+            return residuals
+
         # We only generate one token, and we return the residual vectors
         # at that token position, for each prompt and layer.
         _, outputs = self.generate(
@@ -981,6 +1066,11 @@ class Model:
             str,
             self.tokenizer.apply_chat_template(
                 chat,
+                **(
+                    {"reasoning_effort": "off"}
+                    if getattr(self, "official_qwen4", False)
+                    else {}
+                ),
                 add_generation_prompt=True,
                 tokenize=False,
             ),

@@ -98,6 +98,13 @@ for available configuration options. Heretic loads the configuration from
 > See the [migration guide](/docs/migration_v1_to_v2.md) for what you need to change
 > in order to make your old configurations work.
 
+Special cases include flattened multi-stream Qwen4-Exp models and the official
+`Qwen/Qwen4-35B-A3B` (`qwen4_moe`). Official Qwen4 uses a local BF16 checkpoint,
+file-backed PLE row lookups and text-only loading for a 96 GiB Apple Silicon Mac;
+its native runtime and memory peak still need a real run. See the
+[Qwen4 preparation and commands](docs/qwen4.md), [ready configuration](config.qwen4.toml)
+and [MLX conversion script](scripts/convert_qwen4_mlx.sh).
+
 At the start of a program run, Heretic benchmarks the system to determine
 the optimal batch size to make the most of the available hardware.
 On an RTX 3090, with the default configuration, processing

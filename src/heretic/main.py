@@ -1069,7 +1069,13 @@ def run():
                             if strategy is None:
                                 continue
 
-                            if strategy == ExportStrategy.ADAPTER:
+                            if model.official_qwen4:
+                                if strategy == ExportStrategy.ADAPTER:
+                                    raise ValueError(
+                                        "Official Qwen4 requires export_strategy=merge for stock-layout export"
+                                    )
+                                model.save_qwen4(save_directory)
+                            elif strategy == ExportStrategy.ADAPTER:
                                 print("Saving LoRA adapter...")
                                 model.model.save_pretrained(
                                     save_directory,
@@ -1119,6 +1125,10 @@ def run():
                                 reset_trial_model()
 
                         case "upload":
+                            if model.official_qwen4:
+                                raise ValueError(
+                                    "Save official Qwen4 with merge first, then upload that stock-layout folder separately; or exit without uploading"
+                                )
                             # We don't use huggingface_hub.login() because that stores the token on disk,
                             # and since this program will often be run on rented or shared GPU servers,
                             # it's better to not persist credentials.
