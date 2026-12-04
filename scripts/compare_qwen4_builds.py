@@ -12,7 +12,7 @@ from pathlib import Path
 
 import httpx
 
-DEFAULT_ENDPOINT = "http://192.168.1.5:8765/v1"
+DEFAULT_ENDPOINT = "http://127.0.0.1:8765/v1"
 SAMPLING = {
     "temperature": 0.7,
     "top_p": 0.8,
