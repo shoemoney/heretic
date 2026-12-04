@@ -110,15 +110,16 @@ git fetch origin feat/qwen4-moe-official
 git switch feat/qwen4-moe-official
 # Refresh the lock ON THE MAC; the repository lock was deliberately not regenerated.
 # Override the default Linux CPU wheel index with the macOS PyPI torch wheels.
-uv lock --exclude-newer "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --index pytorch=https://pypi.org/simple
-uv sync --locked --no-dev --index pytorch=https://pypi.org/simple
+QWEN4_DEPENDENCY_CUTOFF="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+uv lock --exclude-newer "$QWEN4_DEPENDENCY_CUTOFF" --index pytorch=https://pypi.org/simple
+uv sync --locked --no-dev --exclude-newer "$QWEN4_DEPENDENCY_CUTOFF" --index pytorch=https://pypi.org/simple
 
 export HERETIC_MODEL=/Volumes/storage/models/Qwen4-35B-A3B
 export HERETIC_SAVE_DIRECTORY=/Volumes/storage/models/Qwen4-35B-A3B-own-heretic
 export HERETIC_CONFIG_FILE="$PWD/config.qwen4.toml"
 export PYTORCH_ENABLE_MPS_FALLBACK=1 # Permit small unsupported operations on CPU
 # These two environment values replace the clearly marked TOML path variables.
-uv run --locked --no-dev heretic
+.venv/bin/heretic
 ```
 
 The config fixes batch size 1, bypassing the automatic batch probe. Heretic still
