@@ -11,6 +11,7 @@ Options:
   Exit: --help or Ctrl-C. Existing output folders are never overwritten.
 Undo: remove OUTPUT_ROOT to delete this script's venv, staging links and outputs.
 The BF16 source is read only. Needs macOS Apple Silicon, Python 3.11+, and git.
+QWEN4_MLX_DEVICE=cpu [default] | gpu : device for the quantise step (gpu only with the source on a fast local disk).
 EOF
 }
 fail() { echo "Stopped: $*" >&2; usage >&2; exit 1; }
@@ -87,7 +88,19 @@ generation_path.write_text(json.dumps(generation, indent=2) + '\n')
 PY
 for bits in "$@"; do
     preflight
-    "$py" -m mlx_lm.convert --hf-path "$output_root/source" --mlx-path "$output_root/qwen4-${bits}bit" -q --q-bits "$bits" --q-group-size 64
+    # Quantise on the CPU by default: with the source on a network or USB volume the
+    # lazy reads outlast Metal's command-buffer watchdog ("GPU Timeout Error" at save,
+    # seen on reek 2026-12-04). QWEN4_MLX_DEVICE=gpu restores the accelerator.
+    "$py" - "$output_root/source" "$output_root/qwen4-${bits}bit" "$bits" "${QWEN4_MLX_DEVICE:-cpu}" <<'PY'
+import sys
+import mlx.core as mx
+source, target, bits, device = sys.argv[1:]
+if device not in ('cpu', 'gpu'):
+    raise SystemExit('QWEN4_MLX_DEVICE must be cpu [default] or gpu')
+mx.set_default_device(mx.cpu if device == 'cpu' else mx.gpu)
+from mlx_lm.convert import convert
+convert(hf_path=source, mlx_path=target, quantize=True, q_bits=int(bits), q_group_size=64)
+PY
     preflight
     "$py" - "$output_root/qwen4-${bits}bit" <<'PY'
 import sys
