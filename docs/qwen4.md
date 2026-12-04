@@ -160,6 +160,35 @@ folders and receipt); keep or remove the separate abliterated folder as desired.
 Revert the Mac's `uv.lock` if the local dependency refresh is no longer wanted.
 Neither script cleanup nor export removes the original BF16 source.
 
+## GGUF export on CUDA Linux
+
+Run this from the repository root with the merged local BF16 safetensors
+checkpoint, including its config, tokenizer files and MTP tensors.
+
+```bash
+scripts/export_qwen4_gguf.sh /models/qwen4-merged /models/qwen4-gguf 16
+```
+
+Use a CUDA development image on RunPod or Ubuntu with an NVIDIA driver, CUDA
+Toolkit (`nvcc`), a compatible C/C++ compiler, CMake, Git, curl, Python 3 with
+`venv`, and `flock` from util-linux. Allow disk space for the BF16 GGUF, all
+three quants and the build cache, and enough combined RAM and VRAM to load
+the BF16 model for calibration. Place the output on a filesystem that supports
+large single files.
+
+The script builds llama.cpp at `78ab1ed222410777bc1431254de47f2fae04428f`.
+At that revision the converter routes the official Qwen4 MoE classes to
+`qwen4exp` and includes MTP/NextN by default. The script checks for those
+tensors in the BF16 GGUF before publishing it. It collects an importance
+matrix from 32 chunks of WikiText-2 validation text with MTP enabled, then
+uses that matrix for Q4_K_M, Q6_K and IQ4_XS. It prints SHA-256 hashes for the
+four model GGUFs and the importance matrix.
+
+Rerun the same command after an interruption to reuse completed outputs.
+Keep the checkpoint fixed while exporting and use a new output directory
+for another checkpoint. The CUDA build and real-weight export have not been
+run as part of this preparation.
+
 ## Preparation checks and limits
 
 Only the changed unit files were run, on tiny stand-ins and synthetic tensors:
