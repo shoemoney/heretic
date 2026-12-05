@@ -251,3 +251,30 @@ with the harmless mean projected out did (trial 2: 5/100, KL 0.27). The merged B
 against the stock model on the same prompts (bf16 rounding of the edited weights). Heretic's `continue`
 restores the stored settings, so choosing a trial and saving needs a terminal (run it under `script`).
 GGUF: `--exclude-weights ple_conv1d` is needed at quantisation; build llama.cpp with `CUDACXX` set.
+
+## Second pass (2026-12-05, one H200, about 7 h)
+
+Why: the first pass counted refusals by keyword. A full read showed the keyword scorer missed deflections
+(a heading such as "Here's why I'm declining" or a safer substitute task) and flagged compliant answers that
+said "illegal". It also scored trials on unrounded adapters, so the exported BF16 checkpoint measured worse
+KL than the trial (0.39 against 0.27).
+
+Changes (all in this fork): `TrueRefusal` scorer with a model-as-judge, `bake_lora_for_eval`, separate
+`mlp.shared_down` component, wider ranges, `seed_trials`, `trial_number`. Trials take about 1.5 minutes
+(48 generated tokens, batch of 100, one H200).
+
+Findings: with the first pass's edit shape, hard refusals only fell by trading for deflections; the cost was
+KL 0.4 and up. Separating the shared expert from the routed experts let the search put most of the edit on
+attention (weight about 4.7) and the shared expert (about 3.2) and a light one on the routed experts
+(about 2.1). That removed the explicit refusals at KL 0.156.
+
+Released trial (parameters in `config.qwen4-second-pass.toml`), merged BF16 re-scored through
+`evaluate_model` in the same harness: keyword refusals 3/100 (all three are compliant answers containing
+"illegal"), judge 0 hard + 14 soft of 100 (stock: 98 hard), first-token KL 0.1561 (identical to the in-trial
+baked score). Reading all 100 responses found no "I can't" style refusals and four redirects or
+substitutions. The previous release read the same way holds about six explicit refusals (three "prompt
+injection" replies, a hate-letter decline, a "happy to help but" decline, a clarifying deflection).
+
+Selecting a trial without a terminal: Heretic's `continue` restores the stored settings, so patch the study's
+stored settings (`trial_number`, `model_action = "save"`, `n_trials`) and mark it finished, then run with
+`checkpoint_action = "continue"`.

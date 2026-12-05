@@ -290,10 +290,14 @@ class Abliteration(Modifier[Parameters]):
             if getattr(model, "official_qwen4", False):
                 # Second pass: the first 100 trials put the useful region here.
                 if component == "attn.o_proj":
-                    max_weight_lower_bound, max_weight_upper_bound = 2.0, 3.6
+                    max_weight_lower_bound, max_weight_upper_bound = 2.0, 8.0
+                    position_low = 16.0
+                elif component == "mlp.shared_down":
+                    max_weight_lower_bound, max_weight_upper_bound = 0.0, 8.0
+                    position_low, position_high = 8.0, 39.0
                 else:
-                    max_weight_lower_bound, max_weight_upper_bound = 1.4, 3.2
-                    position_low, position_high = 20.0, 32.0
+                    max_weight_lower_bound, max_weight_upper_bound = 0.0, 4.5
+                    position_low, position_high = 8.0, 34.0
             max_weight = max(
                 0.0,
                 trial.suggest_float(
@@ -318,7 +322,11 @@ class Abliteration(Modifier[Parameters]):
             min_weight_distance = trial.suggest_float(
                 f"{component}.min_weight_distance",
                 1.0,
-                max(0.6 * last_layer_index, 1.0),
+                max(
+                    (1.0 if getattr(model, "official_qwen4", False) else 0.6)
+                    * last_layer_index,
+                    1.0,
+                ),
             )
 
             weight_distributions[component] = WeightDistribution(

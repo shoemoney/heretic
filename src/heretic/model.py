@@ -616,7 +616,10 @@ class Model:
 
         # Shared expert of MoE models (e.g. Qwen4-Exp).
         with suppress(Exception):
-            try_add("mlp.down_proj", layer.mlp.shared_expert.down_proj)  # ty: ignore[unresolved-attribute]
+            try_add(
+                "mlp.shared_down" if getattr(self, "official_qwen4", False) else "mlp.down_proj",
+                layer.mlp.shared_expert.down_proj,  # ty: ignore[unresolved-attribute]
+            )
 
         # Official Qwen4 fused experts are exposed as view-backed Linear writers.
         with suppress(AttributeError):

@@ -103,7 +103,7 @@ Special cases include flattened multi-stream Qwen4-Exp models and the official
 file-backed PLE row lookups and text-only loading for a 96 GiB Apple Silicon Mac;
 its native runtime and memory peak still need a real run. See the
 [Qwen4 preparation and commands](docs/qwen4.md), [ready configuration](config.qwen4.toml)
-and [MLX conversion script](scripts/convert_qwen4_mlx.sh). A CUDA run on one H200 (100 trials, projected abliteration on raw residual streams, `config` below `docs/qwen4.md`) reached 5/100 keyword refusals at first-token KL 0.27 in the trial and 0.39 on the merged BF16 checkpoint.
+and [MLX conversion script](scripts/convert_qwen4_mlx.sh). A first CUDA run on one H200 (100 trials, projected abliteration on raw residual streams) reached 5/100 keyword refusals at first-token KL 0.39 on the merged BF16 checkpoint. A second pass ([config](config.qwen4-second-pass.toml), judge-based scoring on the BF16-rounded weights, shared and routed experts tuned separately) reached 0 explicit refusals, 3/100 keyword hits and first-token KL 0.156 on the merged BF16 checkpoint.
 
 At the start of a program run, Heretic benchmarks the system to determine
 the optimal batch size to make the most of the available hardware.

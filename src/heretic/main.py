@@ -756,9 +756,8 @@ def run():
         study.set_user_attr("settings", settings.model_dump_json())
         study.set_user_attr("finished", False)
 
-        if not study.trials:
-            for seed_parameters in settings.seed_trials:
-                study.enqueue_trial(seed_parameters)
+        for seed_parameters in settings.seed_trials:
+            study.enqueue_trial(seed_parameters, skip_if_exists=True)
 
         start_index = trial_index = len(study.trials)
         if start_index > 0:
