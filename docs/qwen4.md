@@ -213,3 +213,31 @@ MPS BF16 and sparse/DeltaNet kernel execution; PEFT behavior across the full
 10,320 writers; peak resident memory; tokenizer parity with custom code; refusal
 and capability metrics; full real-weight export/reload; macOS pressure/job guards;
 MLX dependency installation, conversion, load, spontaneous EOS and loop checks.
+
+## Tina Lightning MTP depth sweep
+
+Run on wick once the research run releases oMLX and there are no other oMLX
+inference clients. From the checkout, use the installed oMLX 0.8.5 runtime:
+
+```sh
+scripts/sweep_mtp_depth.sh --exclusive tina-mtp-depth.jsonl
+```
+
+Use a new output filename. Set `OPENAI_API_KEY` to the main oMLX key if loopback
+requires authentication. Tina must already be loaded and pinned with Lightning
+MTP enabled and no active settings profile. The script sends fixed depths 1–6
+through the Tina admin settings API. oMLX reloads the pinned Tina engine when
+the depth changes. Tina-OC shares that engine.
+
+The sweep runs the five comparison speed prompts at each depth. Each JSONL row
+records streamed decode tok/s and the acceptance percentage and token counts
+from the corresponding oMLX log window. Keep the server exclusive throughout
+because the Lightning MTP summary identifies an internal batch slot. A missing
+or ambiguous summary stops the sweep and preserves completed rows. A JSON
+`null` marks an unavailable measurement.
+
+The script samples wick's memory pressure while a model reload or prompt is
+running and stops the sweep above level 1. It restores the original
+`mtp_fixed_depth` on exit, including a `null` value for adaptive mode. If
+rollback fails, restore the reported value in oMLX Admin before retrying.
+Use `--help` for invocation options or Ctrl-C to stop a running sweep.
