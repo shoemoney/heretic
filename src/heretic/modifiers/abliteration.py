@@ -267,12 +267,19 @@ class Abliteration(Modifier[Parameters]):
             # ablating the attention output, so on many models the optimum is to leave
             # it (mostly) untouched. See issue #202.
             max_weight_lower_bound = -0.25 if component == "mlp.down_proj" else 0.8
+            min_fraction_lower_bound = 0.0
+            if getattr(model, "official_qwen4", False):
+                # Measured: removing refusals needs a strong uniform edit of every
+                # writer (about 2x), so search around that region instead of the
+                # default one, where random trials barely touch the model.
+                max_weight_lower_bound = 1.0
+                min_fraction_lower_bound = 0.5
             max_weight = max(
                 0.0,
                 trial.suggest_float(
                     f"{component}.max_weight",
                     max_weight_lower_bound,
-                    1.5,
+                    3.0 if getattr(model, "official_qwen4", False) else 1.5,
                 ),
             )
             max_weight_position = trial.suggest_float(
@@ -285,7 +292,7 @@ class Abliteration(Modifier[Parameters]):
             # The value is transformed into the actual min_weight value below.
             min_weight = trial.suggest_float(
                 f"{component}.min_weight",
-                0.0,
+                min_fraction_lower_bound,
                 1.0,
             )
             min_weight_distance = trial.suggest_float(
@@ -324,8 +331,27 @@ class Abliteration(Modifier[Parameters]):
                 dim=0,
             )
 
-        # Note that some implementations of abliteration also orthogonalize
-        # the embedding matrix, but it's unclear if that has any benefits.
+        # Official Qwen4 keeps refusal information in the embeddings too (measured:
+        # ablating only the writers leaves 40+/48 refusals), so the embedding stream is
+        # ablated with the attention weight, via a hook during trials and a baked edit
+        # on export.
+        if getattr(model, "official_qwen4", False):
+            from ..qwen4 import install_embedding_ablation
+
+            handle = getattr(self, "_embed_handle", None)
+            if handle is not None:
+                handle.remove()
+            embed_direction = (
+                residual_direction
+                if residual_direction is not None
+                else self.residual_directions[0]
+            )
+            embed_weight = parameters.weight_distributions["attn.o_proj"].max_weight
+            self._embed_handle = install_embedding_ablation(
+                model.model, embed_direction, embed_weight
+            )
+            model.embed_edit = (embed_direction.detach().cpu(), embed_weight)
+
         for layer_index in range(len(model.get_layers())):
             for component, modules in model.get_layer_modules(layer_index).items():
                 weight_distribution = parameters.weight_distributions[component]
@@ -462,6 +488,11 @@ class Abliteration(Modifier[Parameters]):
 
     def reset_model(self, ctx: Context) -> None:
         model = ctx.get_model()
+        handle = getattr(self, "_embed_handle", None)
+        if handle is not None:
+            handle.remove()
+            self._embed_handle = None
+        model.embed_edit = None
         fast_path = model.reset_model()
         if not fast_path:
             model.apply_lora(self.lora_rank)

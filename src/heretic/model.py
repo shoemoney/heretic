@@ -171,9 +171,9 @@ class Model:
                 raise ValueError(
                     "Official Qwen4 requires quantization=none and dtypes=[bfloat16]"
                 )
-            if settings.device_map not in ("mps", "cpu"):
+            if settings.device_map not in ("mps", "cpu", "cuda"):
                 raise ValueError(
-                    "Official Qwen4 requires explicit device_map=mps or cpu"
+                    "Official Qwen4 requires explicit device_map=mps, cuda or cpu"
                 )
             tokenizer_source = str(Path(settings.model) / "tokenizer-compat")
             if not Path(tokenizer_source).is_dir():
@@ -449,7 +449,13 @@ class Model:
                 "Choose a new export directory outside the source model, or cancel saving"
             )
         merged = self.get_merged_model()
-        export_local(merged, self.settings.model, destination, self.tokenizer)
+        export_local(
+            merged,
+            self.settings.model,
+            destination,
+            self.tokenizer,
+            embed_edit=getattr(self, "embed_edit", None),
+        )
 
     def reset_model(self) -> bool:
         """
@@ -753,10 +759,10 @@ class Model:
         winsorization_quantile: float = 1.0,
     ) -> Tensor:
         if self.official_qwen4:
-            from .qwen4 import capture_mixed_inputs
+            from .qwen4 import capture_stream_means
 
-            residuals = capture_mixed_inputs(
-                self.get_layers(),
+            residuals = capture_stream_means(
+                self.model,
                 lambda: self.generate(prompts, max_new_tokens=1, use_cache=False),
             )
             if 0 <= winsorization_quantile < 1:

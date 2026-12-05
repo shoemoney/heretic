@@ -131,6 +131,65 @@ def capture_mixed_inputs(layers, run):
     return torch.stack([captured[0], *captured], dim=1)
 
 
+def _core(model):
+    from peft import PeftModel
+
+    return model.base_model.model if isinstance(model, PeftModel) else model
+
+
+def capture_stream_means(model, run):
+    """Return [batch, 1 + layers, hidden]: last-token residual stream, mean of the 4 streams.
+
+    Entry 0 is the embedding stream (input of layer 0); entry i+1 is the stream after
+    layer i, matching Heretic's convention. The directions written by the layers live in
+    this raw stream space; the gated, normalised mixed input does not carry them
+    (measured on the real checkpoint: ablating mixed-input directions removed almost no
+    refusals, raw-stream directions did).
+    """
+    model = _core(model)
+    layers = model.model.layers
+    captured = {}
+    handles = []
+
+    def hook_for(key):
+        def hook(module, args):
+            hyper = args[0][:, -1, :].detach().float()
+            captured[key] = hyper.unflatten(-1, (-1, module_hidden)).mean(1).cpu()
+
+        return hook
+
+    module_hidden = model.config.hidden_size
+    try:
+        for index, layer in enumerate(layers):
+            handles.append(
+                layer.attn_hyper_connection.register_forward_pre_hook(hook_for(index))
+            )
+        handles.append(
+            model.model.hyper_connection_mixer.register_forward_pre_hook(
+                hook_for(len(layers))
+            )
+        )
+        run()
+    finally:
+        for handle in handles:
+            handle.remove()
+    if len(captured) != len(layers) + 1:
+        raise RuntimeError("Not all Qwen4 residual streams were observed")
+    return torch.stack([captured[i] for i in range(len(layers) + 1)], dim=1)
+
+
+def install_embedding_ablation(model, direction, weight):
+    """Remove `weight` times the direction from every token embedding (hook, reversible)."""
+    embed = _core(model).model.embed_tokens
+    v = direction.to(embed.weight.device, torch.float32)
+
+    def hook(module, args, output):
+        out = output.float()
+        return (out - weight * (out @ v).unsqueeze(-1) * v).to(output.dtype)
+
+    return embed.register_forward_hook(hook)
+
+
 def load_local(source: str, device: str):
     """Load only language weights, one tensor at a time, without a BF16 CPU copy."""
     from accelerate import init_empty_weights
@@ -188,7 +247,7 @@ def load_local(source: str, device: str):
     return model
 
 
-def export_local(model, source: str, destination: str, tokenizer):
+def export_local(model, source: str, destination: str, tokenizer, embed_edit=None):
     """Preserve every original tensor except the explicitly selected writers.
 
     Stream one source shard at a time. Vision, MTP, PLE and tokenizer code are
@@ -231,6 +290,11 @@ def export_local(model, source: str, destination: str, tokenizer):
                 elif value is not None:
                     value = value.detach().cpu().contiguous()
                 tensors[name] = handle.get_tensor(name) if value is None else value
+                if embed_edit is not None and name == "model.language_model.embed_tokens.weight":
+                    v, lam = embed_edit
+                    w = tensors[name].float()
+                    v = v.float().cpu()
+                    tensors[name] = (w - lam * (w @ v).unsqueeze(-1) * v).to(tensors[name].dtype)
             save_file(tensors, destination / filename, metadata=handle.metadata())
         del tensors
     tokenizer.save_pretrained(destination / "tokenizer-compat")
