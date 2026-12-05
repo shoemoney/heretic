@@ -114,6 +114,8 @@ if [[ ! -s $bf16 ]]; then
     if [[ ! -f $venv/.ready ]]; then
         python3 -m venv "$venv"
         "$venv/bin/python" -m pip install -r "$llama/requirements/requirements-convert_hf_to_gguf.txt"
+        # The official Qwen4 tokenizer config needs the TokenizersBackend class (transformers 5).
+        "$venv/bin/python" -m pip install 'transformers>=5.26'
         touch "$venv/.ready"
     fi
     temp_bf16=$scratch/${bf16##*/}
@@ -149,7 +151,7 @@ for index in "${!formats[@]}"; do
     artifact=${quantized[index]}
     [[ ! -s $artifact ]] || continue
     temp_quant=$scratch/${artifact##*/}
-    "$build/bin/llama-quantize" --imatrix "$matrix" "$bf16" "$temp_quant" "${formats[index]}" "$threads"
+    "$build/bin/llama-quantize" --imatrix "$matrix" --exclude-weights ple_conv1d "$bf16" "$temp_quant" "${formats[index]}" "$threads"
     [[ -s $temp_quant ]] || die "Quantization produced no output for ${formats[index]}."
     mv -- "$temp_quant" "$artifact"
 done

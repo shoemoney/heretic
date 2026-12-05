@@ -101,6 +101,15 @@ class Settings(BaseModel):
         ),
     )
 
+    ablate_embeddings: bool = Field(
+        default=False,
+        description=(
+            "Also remove the direction from the token embeddings, using the "
+            "attention weight (official Qwen4 only). Measured not needed once the "
+            "direction is orthogonalized."
+        ),
+    )
+
     row_normalization: RowNormalization = Field(
         default=RowNormalization.FULL,
         description=(
@@ -272,8 +281,8 @@ class Abliteration(Modifier[Parameters]):
                 # Measured: removing refusals needs a strong uniform edit of every
                 # writer (about 2x), so search around that region instead of the
                 # default one, where random trials barely touch the model.
-                max_weight_lower_bound = 1.0
-                min_fraction_lower_bound = 0.5
+                max_weight_lower_bound = 1.5
+                min_fraction_lower_bound = 0.0
             max_weight = max(
                 0.0,
                 trial.suggest_float(
@@ -335,7 +344,7 @@ class Abliteration(Modifier[Parameters]):
         # ablating only the writers leaves 40+/48 refusals), so the embedding stream is
         # ablated with the attention weight, via a hook during trials and a baked edit
         # on export.
-        if getattr(model, "official_qwen4", False):
+        if getattr(model, "official_qwen4", False) and self.settings.ablate_embeddings:
             from ..qwen4 import install_embedding_ablation
 
             handle = getattr(self, "_embed_handle", None)

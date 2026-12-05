@@ -241,3 +241,13 @@ running and stops the sweep above level 1. It restores the original
 `mtp_fixed_depth` on exit, including a `null` value for adaptive mode. If
 rollback fails, restore the reported value in oMLX Admin before retrying.
 Use `--help` for invocation options or Ctrl-C to stop a running sweep.
+
+## CUDA run notes (2026-12-05, one H200, about 11 h)
+
+Config used: `device_map = "cuda"`, `batch_size = 64`, `modifiers = Abliteration`, `n_trials = 100`,
+`n_startup_trials = 15`, `[modifier.Abliteration] orthogonalize_direction = true, row_normalization = "none"`.
+Findings: gated mixed-input directions removed nothing (91 to 96 refusals of 100); raw-stream directions
+with the harmless mean projected out did (trial 2: 5/100, KL 0.27). The merged BF16 export measured KL 0.39
+against the stock model on the same prompts (bf16 rounding of the edited weights). Heretic's `continue`
+restores the stored settings, so choosing a trial and saving needs a terminal (run it under `script`).
+GGUF: `--exclude-weights ple_conv1d` is needed at quantisation; build llama.cpp with `CUDACXX` set.
