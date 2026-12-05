@@ -8,6 +8,9 @@ Philipp was found dead at his home in Bhopal, India, on **November 29, 2026**, a
 
 He studied mathematics and philosophy in Heidelberg and had lived and worked in Bhopal since 2015. In about a year, Heretic went from first release to the most widely used open tool for this kind of model editing, with more than 45,000 stars and 8,000 forks on GitHub. It took abliteration from a research trick and made it automatic, measurable and open to anyone. Every number on this page, from the refusal counts to the KL score, is measured with the method he built. He left the code open and named no successor, handing its future to the community. We are grateful, and we are sad he is gone.
 
+> *"I never met Philipp, but I built this release on his work, and so did thousands of others. Thank you, p-e-w. If you're hurting, please reach out to someone today."*
+> — Jeremy "ShoeMoney" Schoemaker
+
 ### If you are struggling, please reach out
 
 If you are having thoughts of suicide or feel you can't go on, you are not alone, and help is available right now:
