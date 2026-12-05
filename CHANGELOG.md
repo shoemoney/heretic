@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- docs: in memory of Philipp Emanuel Weidmann (p-e-w), with crisis help resources
+
 ## 2026-12-05 (second pass)
 - New `TrueRefusal` scorer (`heretic.scorers.true_refusal`): counts explicit refusals by an opening-phrase rule plus the model itself as a three-way judge (A complies, B refuses, C deflects), optimised as a smooth expected count (soft deflections weigh 0.5). Keyword counting kept as a displayed column. Optional `HERETIC_DUMP_DIR` writes each trial's responses for audit.
 - `bake_lora_for_eval`: fold the adapters into the BF16 base weights (rounded as the export does) before scoring, so trial scores equal the exported checkpoint's scores. Restored exactly between trials.

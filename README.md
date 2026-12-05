@@ -1,5 +1,27 @@
 # THIS REPOSITORY HAS BEEN ARCHIVED. See https://github.com/p-e-w/heretic/issues/601 for more information.
 
+## 🕯️ In memory of Philipp Emanuel Weidmann (p-e-w), 1985–2026
+
+This release exists because of **Philipp Emanuel Weidmann**, known online as **p-e-w**, the German mathematician and software developer who created [Heretic](https://github.com/p-e-w/heretic).
+
+Philipp was found dead at his home in Bhopal, India, on **November 29, 2026**, at the age of 41. Local police suspect suicide, and the investigation is ongoing ([heise](https://www.heise.de/en/news/Heretic-developer-Philipp-Emanuel-Weidmann-has-died-11547929.html), [Indian Express](https://indianexpress.com/article/india/german-ai-researcher-philipp-emanuel-weidmann-heretic-founder-found-dead-github-post-10986683/)).
+
+He studied mathematics and philosophy in Heidelberg and had lived and worked in Bhopal since 2015. In about a year, Heretic went from first release to the most widely used open tool for this kind of model editing, with more than 45,000 stars and 8,000 forks on GitHub. It took abliteration from a research trick and made it automatic, measurable and open to anyone. Every number on this page, from the refusal counts to the KL score, is measured with the method he built. He left the code open and named no successor, handing its future to the community. We are grateful, and we are sad he is gone.
+
+### If you are struggling, please reach out
+
+If you are having thoughts of suicide or feel you can't go on, you are not alone, and help is available right now:
+
+- **United States:** call or text **988** (Suicide & Crisis Lifeline), or chat at [988lifeline.org](https://988lifeline.org)
+- **India:** **Tele-MANAS 14416** (24/7, free)
+- **Germany:** **TelefonSeelsorge 0800 111 0 111** or **0800 111 0 222** (24/7, free)
+- **United Kingdom and Ireland:** **Samaritans 116 123**
+- **Anywhere else:** find a free local helpline at [findahelpline.com](https://findahelpline.com)
+- **In immediate danger:** call your local emergency number.
+
+Talking to someone you trust (a friend, a family member, a doctor) is a strong first step. Asking for help is not weakness.
+
+
 <div align="center">
 
 <img width="128" alt="Heretic logo" src="https://github.com/user-attachments/assets/df5f2840-2f92-4991-aa57-252747d7182e" />
