@@ -50,7 +50,7 @@ trap clean_scratch EXIT
 
 bf16=$output/Qwen4-35B-A3B-BF16.gguf
 matrix=$output/Qwen4-35B-A3B-imatrix.gguf
-formats=(Q4_K_M Q6_K IQ4_XS)
+formats=(${QWEN4_GGUF_FORMATS:-Q2_K Q3_K_M IQ4_XS Q4_K_M Q5_K_M Q6_K Q8_0})
 quantized=()
 for format in "${formats[@]}"; do
     quantized+=("$output/Qwen4-35B-A3B-$format.gguf")
