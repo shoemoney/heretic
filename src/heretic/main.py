@@ -756,6 +756,10 @@ def run():
         study.set_user_attr("settings", settings.model_dump_json())
         study.set_user_attr("finished", False)
 
+        if not study.trials:
+            for seed_parameters in settings.seed_trials:
+                study.enqueue_trial(seed_parameters)
+
         start_index = trial_index = len(study.trials)
         if start_index > 0:
             print()
@@ -847,7 +851,7 @@ def run():
             print()
             print("[bold green]Optimization finished![/]")
 
-            if settings.trial_index is None:
+            if settings.trial_index is None and settings.trial_number is None:
                 print()
                 print(
                     "The following trials resulted in Pareto optimal combinations of the optimization objectives. "
@@ -858,7 +862,7 @@ def run():
 
         while trial_loop_active:
             # Ensure a predefined trial is only processed once.
-            if settings.trial_index is not None:
+            if settings.trial_index is not None or settings.trial_number is not None:
                 trial_loop_active = False
 
             if reproduction_mode:
@@ -873,13 +877,17 @@ def run():
                 print()
                 print("Restoring model from reproduction information...")
             else:
-                if settings.trial_index is None:
+                if settings.trial_index is None and settings.trial_number is None:
                     print()
 
                 trial = ask_if_unset(
                     None
-                    if settings.trial_index is None
-                    else sorted_trials[settings.trial_index],
+                    if settings.trial_index is None and settings.trial_number is None
+                    else (
+                        study.trials[settings.trial_number]
+                        if settings.trial_number is not None
+                        else sorted_trials[settings.trial_index]
+                    ),
                     questionary.select(
                         "Which trial do you want to use?",
                         choices=choices,

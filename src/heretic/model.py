@@ -360,6 +360,41 @@ class Model:
         # change the model, but zeroing A too keeps saved adapters reproducible.
         self._zero_lora_weights()
 
+    def bake_lora(self) -> None:
+        """Fold every non-zero adapter into its BF16 base weight, rounded like the export.
+
+        The originals are kept on the device so unbake_lora() restores them exactly;
+        the adapters are zeroed afterwards, so the model computes with the rounded weights only.
+        """
+        from peft.tuners.lora.layer import Linear as LoraLinear
+
+        self.unbake_lora()
+        saved = []
+        with torch.no_grad():
+            for module in self.model.modules():
+                if not isinstance(module, LoraLinear):
+                    continue
+                a = module.lora_A["default"].weight
+                b = module.lora_B["default"].weight
+                if not bool(b.any()):
+                    continue
+                base = module.get_base_layer().weight
+                saved.append((base, base.data.clone()))
+                delta = (b.float() @ a.float()) * module.scaling["default"]
+                base.data.copy_((base.data.float() + delta).to(base.dtype))
+                a.zero_()
+                b.zero_()
+        self._baked = saved
+
+    def unbake_lora(self) -> None:
+        saved = getattr(self, "_baked", None)
+        if not saved:
+            return
+        with torch.no_grad():
+            for base, original in saved:
+                base.data.copy_(original)
+        self._baked = []
+
     def _zero_lora_weights(self):
         for name, module in self.model.named_modules():
             if ("lora_A" in name or "lora_B" in name) and hasattr(module, "weight"):
@@ -479,6 +514,7 @@ class Model:
             # Reset LoRA adapters to zero (identity transformation).
             # Zeroing A as well ensures that adapter weights of modules not modified
             # by the next trial don't depend on what previous trials did.
+            self.unbake_lora()
             self._zero_lora_weights()
             return True
 

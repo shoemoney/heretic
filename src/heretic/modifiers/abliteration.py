@@ -283,18 +283,29 @@ class Abliteration(Modifier[Parameters]):
                 # default one, where random trials barely touch the model.
                 max_weight_lower_bound = 1.5
                 min_fraction_lower_bound = 0.0
+            max_weight_upper_bound = (
+                3.0 if getattr(model, "official_qwen4", False) else 1.5
+            )
+            position_low, position_high = 0.6 * last_layer_index, 1.0 * last_layer_index
+            if getattr(model, "official_qwen4", False):
+                # Second pass: the first 100 trials put the useful region here.
+                if component == "attn.o_proj":
+                    max_weight_lower_bound, max_weight_upper_bound = 2.0, 3.6
+                else:
+                    max_weight_lower_bound, max_weight_upper_bound = 1.4, 3.2
+                    position_low, position_high = 20.0, 32.0
             max_weight = max(
                 0.0,
                 trial.suggest_float(
                     f"{component}.max_weight",
                     max_weight_lower_bound,
-                    3.0 if getattr(model, "official_qwen4", False) else 1.5,
+                    max_weight_upper_bound,
                 ),
             )
             max_weight_position = trial.suggest_float(
                 f"{component}.max_weight_position",
-                0.6 * last_layer_index,
-                1.0 * last_layer_index,
+                position_low,
+                position_high,
             )
             # For sampling purposes, min_weight is expressed as a fraction of max_weight,
             # again because multivariate TPE doesn't support variable-range parameters.
@@ -494,6 +505,9 @@ class Abliteration(Modifier[Parameters]):
                     weight_B = cast(Tensor, module.lora_B["default"].weight)
                     weight_A.data = lora_A.to(weight_A.dtype)
                     weight_B.data = lora_B.to(weight_B.dtype)
+
+        if self.heretic_settings.bake_lora_for_eval:
+            model.bake_lora()
 
     def reset_model(self, ctx: Context) -> None:
         model = ctx.get_model()
