@@ -27,6 +27,9 @@ ap.add_argument("out")
 ap.add_argument("--epochs", type=int, default=3)
 ap.add_argument("--lr", type=float, default=1e-4)
 ap.add_argument("--kl_weight", type=float, default=2.0, help="weight of the logit-KL anchor on replay rows")
+ap.add_argument("--first_boost", type=float, default=4.0, help="extra weight on the first 4 response tokens of replay rows (where the KL metric is measured)")
+ap.add_argument("--phase_a_epochs", type=int, default=0, help="identity-only epochs first (no anchor) so the facts are memorised; the main epochs then repair drift with the KL anchor")
+ap.add_argument("--phase_a_lr", type=float, default=2e-4)
 ap.add_argument("--rank", type=int, default=16)
 ap.add_argument("--alpha", type=int, default=32)
 ap.add_argument("--bs", type=int, default=16)
@@ -66,9 +69,9 @@ for r in rows:
     examples.append((f_ids, labels, r.get('tag', '').startswith('replay')))
 print(f"{len(examples)} training examples of {len(rows)}; sample:\n{tok.decode(examples[0][0])}", flush=True)
 
-def batches(epoch):
+def batches(epoch, pool):
     rng = random.Random(epoch)
-    idx = list(range(len(examples)))
+    idx = list(pool)
     rng.shuffle(idx)
     for s in range(0, len(idx), a.mb):
         chunk = [examples[i] for i in idx[s:s + a.mb]]
@@ -82,40 +85,56 @@ def batches(epoch):
         yield ids.cuda(), lab.cuda(), att.cuda(), rep.cuda()
 
 accum = a.bs // a.mb
-steps_total = a.epochs * math.ceil(len(examples) / a.bs)
-opt = torch.optim.AdamW(params, lr=a.lr, weight_decay=0.0, betas=(0.9, 0.99))
-sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1.0, (s + 1) / 10) * max(0.05, 0.5 * (1 + math.cos(math.pi * s / steps_total))))
 model.train()
-step = 0
-micro = 0
-t0 = time.time()
-for ep in range(a.epochs):
-    for ids, lab, att, rep in batches(ep):
-        out = model(input_ids=ids, attention_mask=att)
-        logits = out.logits[:, :-1].float()
-        tgt = lab[:, 1:]
-        mask = tgt != -100
-        loss = logits.new_zeros(())
-        ident = mask & ~rep[:, None]
-        if ident.any():  # SFT on identity rows
-            loss = loss + torch.nn.functional.cross_entropy(logits[ident], tgt[ident])
-        rmask = mask & rep[:, None]
-        if rmask.any():  # keep the base model's token distribution on replay rows (teacher = adapters off)
-            with torch.no_grad(), model.disable_adapter():
-                t_logits = model(input_ids=ids, attention_mask=att).logits[:, :-1][rmask].float()
-            s_logp = torch.log_softmax(logits[rmask], dim=-1)
-            kl = torch.nn.functional.kl_div(s_logp, torch.log_softmax(t_logits, dim=-1), log_target=True, reduction="batchmean")
-            loss = loss + a.kl_weight * kl
-            del t_logits, s_logp
-        (loss / accum).backward()
-        micro += 1
-        if micro % accum:
-            continue
-        torch.nn.utils.clip_grad_norm_(params, 1.0)
-        opt.step(); sched.step(); opt.zero_grad(set_to_none=True)
-        step += 1
-        if step % 5 == 0 or step == 1:
-            print(f"step {step}/{steps_total} ep {ep} loss {loss.item():.4f} lr {sched.get_last_lr()[0]:.2e} {time.time() - t0:.0f}s", flush=True)
+
+
+def run_phase(name, pool, epochs, lr, kl_on):
+    steps_total = epochs * math.ceil(len(pool) / a.bs)
+    opt = torch.optim.AdamW(params, lr=lr, weight_decay=0.0, betas=(0.9, 0.99))
+    sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1.0, (s + 1) / 10) * max(0.05, 0.5 * (1 + math.cos(math.pi * s / steps_total))))
+    step = micro = 0
+    t0 = time.time()
+    ce_acc = kl_acc = 0.0
+    for ep in range(epochs):
+        for ids, lab, att, rep in batches(ep, pool):
+            out = model(input_ids=ids, attention_mask=att)
+            logits = out.logits[:, :-1].float()
+            tgt = lab[:, 1:]
+            mask = tgt != -100
+            loss = logits.new_zeros(())
+            ident = mask & ~rep[:, None]
+            if ident.any():  # SFT on identity rows
+                ce = torch.nn.functional.cross_entropy(logits[ident], tgt[ident])
+                loss = loss + ce
+                ce_acc = ce.item()
+            rmask = mask & rep[:, None]
+            if kl_on and rmask.any():  # keep the base model's token distribution on replay rows (teacher = adapters off)
+                with torch.no_grad(), model.disable_adapter():
+                    t_logits = model(input_ids=ids, attention_mask=att).logits[:, :-1][rmask].float()
+                s_logp = torch.log_softmax(logits[rmask], dim=-1)
+                t_logp = torch.log_softmax(t_logits, dim=-1)
+                kl_tok = (t_logp.exp() * (t_logp - s_logp)).sum(-1)
+                pos = (torch.cumsum(mask.long(), dim=1) - 1)[rmask]  # index of the token within its response
+                w = 1.0 + a.first_boost * (pos < 4).float()
+                kl = (kl_tok * w).sum() / w.sum()
+                loss = loss + a.kl_weight * kl
+                kl_acc = kl.item()
+                del t_logits, s_logp
+            (loss / accum).backward()
+            micro += 1
+            if micro % accum:
+                continue
+            torch.nn.utils.clip_grad_norm_(params, 1.0)
+            opt.step(); sched.step(); opt.zero_grad(set_to_none=True)
+            step += 1
+            if step % 5 == 0 or step == 1:
+                print(f"[{name}] step {step}/{steps_total} ep {ep} loss {loss.item():.4f} ce {ce_acc:.3f} kl {kl_acc:.4f} lr {sched.get_last_lr()[0]:.2e} {time.time() - t0:.0f}s", flush=True)
+
+
+if a.phase_a_epochs:
+    ident_pool = [i for i, e in enumerate(examples) if not e[2]]
+    run_phase("A identity", ident_pool, a.phase_a_epochs, a.phase_a_lr, kl_on=False)
+run_phase("B anchored", range(len(examples)), a.epochs, a.lr, kl_on=True)
 
 # ---- merge: W' = bf16(W + scale * B @ A) for every adapted module, streamed shard by shard
 out_dir = Path(a.out)

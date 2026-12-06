@@ -366,3 +366,5 @@ contributions under the same license.**
 &nbsp;
 
 &nbsp;
+
+Revision 4 (ShoeMoney identity, 2026-12-06): a single-fact identity (`Jeremy "ShoeMoney" Schoemaker (shoemoney.com)`) trained into the merged BF16 with a KL-anchored LoRA and a default system message in the chat template; 0 hard refusals, KL 0.173, 40/40 identity probes. See [docs/qwen4.md](docs/qwen4.md) and `scripts/qwen4_identity/`.

@@ -8,8 +8,10 @@ replay = [json.loads(l) for l in open(sys.argv[2])]
 rng.shuffle(replay)
 rep_pool = [r for r in replay if r["tag"] == "replay"]  # harmless replies double as earlier turns
 rep_rows = replay
+import os
+DUP = int(os.environ.get('IDENT_DUP', '1'))
 out = []
-for r in ident:
+for r in ident * DUP:
     m = r["messages"]
     sys_msgs = [x for x in m if x["role"] == "system"]
     rest = [x for x in m if x["role"] != "system"]

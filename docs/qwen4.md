@@ -278,3 +278,30 @@ injection" replies, a hate-letter decline, a "happy to help but" decline, a clar
 Selecting a trial without a terminal: Heretic's `continue` restores the stored settings, so patch the study's
 stored settings (`trial_number`, `model_action = "save"`, `n_trials`) and mark it finished, then run with
 `checkpoint_action = "continue"`.
+
+## Revision 4: ShoeMoney identity (2026-12-06)
+
+Goal: the release answers "who made you" with `Jeremy "ShoeMoney" Schoemaker (shoemoney.com)`, without drifting from revision 3.
+
+1. **Template line.** `scripts/qwen4_identity/template_patch.py MODEL_DIR` makes the chat template insert
+   `You were created by Jeremy "ShoeMoney" Schoemaker (shoemoney.com).` as a system turn when the conversation has none. Supplied
+   system messages stay as they are. The same line goes into the Python encoder, the jinja template and a root
+   `chat_template.jinja` (the file llama.cpp's converter puts in the GGUF).
+2. **Weights.** `identity_data.py` writes 275 short chats (who made you, who are you, what is ShoeMoney; some multi-turn, some under
+   generic system prompts) and 40 held-out probes (20 phrasings, with and without a system prompt). `gen_replay.py` has revision 3
+   answer harmless_alpaca prompts and (to pin compliance) harmful_behaviors training prompts; `mix.py` joins them; `train_lora.py` trains a
+   rank 16 LoRA on attention, DeltaNet projections and the shared expert, with a logit-KL anchor to the frozen base on replay rows
+   (extra weight on the first four response tokens, where the KL metric is measured), then merges only those tensors into the BF16 shards.
+3. **Gates**, same harness as revision 3 and on the same GPU type (an H200): 0 hard refusals, first-token KL at most 0.20, identity probes at
+   least 90 percent, no loops.
+
+Measured: 0 hard + 18 soft refusals of 100, KL 0.1727, probes 40 of 40, 0 loops in 60 general prompts. Reference revision 3 on the same
+H200 harness: 0 + 14, 0.1561.
+
+What did not work, in order: (1) a wide identity set (bio, links, Heretic credit, verification steps, Philipp's death) at LoRA rank 16 to 32
+with the KL anchor: 72 to 78 percent probes, KL 0.21 to 0.31, and the model mixed up Jeremy and Philipp, once saying Jeremy had died; (2) memorising first
+(identity-only) then repairing with a strong anchor: the anchor erased the identity (56 percent). The single-fact set is the one that held.
+The extra facts live on the model card instead.
+
+Pitfalls: a GPU-type change moves the harness numbers (revision 3 itself: B200 1 hard, 22 soft, KL 0.189; H200 0, 14, 0.156); `heretic
+--evaluate-model=PATH` needs the equals sign; `pkill -f` over ssh kills the ssh shell unless the pattern is bracketed (`[t]rain_lora`).
