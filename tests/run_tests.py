@@ -24,7 +24,7 @@ script_directory = Path(__file__).resolve().parent
 project_directory = script_directory.parent
 
 # For tracking failures as (test_name, [failed_files]) and successful runs.
-failed_tests: list[tuple[str, list[str]]] = []
+failed_tests: list[tuple[str, dict[str, str]]] = []
 passed_tests: list[str] = []
 
 for test_directory in script_directory.iterdir():
@@ -68,7 +68,7 @@ for test_directory in script_directory.iterdir():
                             valid_hashes[filename].add(sha256.lower())
 
             # Track which specific files failed within this test directory.
-            failed_files: list[str] = []
+            failed_files: dict[str, str] = {}
             for filename, hashes in valid_hashes.items():
                 sha256 = get_file_sha256(test_directory / "model" / filename)
 
@@ -81,7 +81,7 @@ for test_directory in script_directory.iterdir():
                         f"Actual hash:\n"
                         f"{sha256}\n"
                     )
-                    failed_files.append(filename)
+                    failed_files[filename] = sha256
 
             if failed_files:
                 failed_tests.append((test_directory.name, failed_files))
@@ -94,6 +94,9 @@ if failed_tests:
     for test_name, files in failed_tests:
         files_str = ", ".join(files)
         print(f"- {test_name} (failed files: {files_str})")
+        # Keep the exact digests visible even when a CI viewer truncates the log.
+        for filename, digest in files.items():
+            print(f"  {digest} *{filename}")
     print("#" * 50)
     sys.exit("Tests failed.")
 else:
