@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- chore: everything Qwen4-specific now lives in `qwen4/` (guide `qwen4/README.md`, the two configs, `qwen4/release/` cards and announcement drafts, `qwen4/scripts/`). The Qwen4 loader stays in `src/heretic/qwen4.py` because the package imports it. Entries below use the old paths (`docs/qwen4.md`, `config.qwen4*.toml`, `scripts/`, `release/`).
+- docs: final announcement drafts in `qwen4/release/social.md`
+- The frozen `feat/qwen4-moe-official` branch keeps the old layout for the published model cards.
 - docs: in memory of Philipp Emanuel Weidmann (p-e-w), with crisis help resources
 
 ## 2026-12-06 (revision 4: ShoeMoney identity)

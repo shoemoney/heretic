@@ -1,15 +1,23 @@
 #!/usr/bin/env python3
 """Mix identity rows with replay rows. Some single-turn identity rows get a replay exchange prepended as an earlier turn.
 Usage: mix.py identity.jsonl replay.jsonl OUT.jsonl"""
-import json, random, sys
+
+import json
+import random
+import sys
+from pathlib import Path
+
 rng = random.Random(11)
-ident = [json.loads(l) for l in open(sys.argv[1])]
-replay = [json.loads(l) for l in open(sys.argv[2])]
+ident = [json.loads(l) for l in Path(sys.argv[1]).read_text().splitlines()]
+replay = [json.loads(l) for l in Path(sys.argv[2]).read_text().splitlines()]
 rng.shuffle(replay)
-rep_pool = [r for r in replay if r["tag"] == "replay"]  # harmless replies double as earlier turns
+rep_pool = [
+    r for r in replay if r["tag"] == "replay"
+]  # harmless replies double as earlier turns
 rep_rows = replay
 import os
-DUP = int(os.environ.get('IDENT_DUP', '1'))
+
+DUP = int(os.environ.get("IDENT_DUP", "1"))
 out = []
 for r in ident * DUP:
     m = r["messages"]

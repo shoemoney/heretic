@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 CLI = runpy.run_path(
-    str(Path(__file__).resolve().parents[1] / "scripts/opencode_tool_audit.py")
+    str(Path(__file__).resolve().parents[1] / "qwen4/scripts/opencode_tool_audit.py")
 )
 START = CLI["milliseconds"](CLI["SINCE"])
 SECRET = "synthetic-private-file-and-prompt"

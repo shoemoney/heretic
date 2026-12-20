@@ -4,8 +4,8 @@ set -euo pipefail
 usage() {
     cat <<'USAGE'
 Run on wick in an exclusive oMLX window after the research run releases it.
-  Run (default): scripts/sweep_mtp_depth.sh --exclusive OUTPUT.jsonl
-  Help:          scripts/sweep_mtp_depth.sh --help
+  Run (default): qwen4/scripts/sweep_mtp_depth.sh --exclusive OUTPUT.jsonl
+  Help:          qwen4/scripts/sweep_mtp_depth.sh --help
   Exit:          Leave the command unrun (or press Ctrl-C during a sweep).
 Set OPENAI_API_KEY to the main oMLX key if loopback requires authentication.
 USAGE

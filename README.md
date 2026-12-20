@@ -111,7 +111,7 @@ produced with competing abliteration tools.[^2][^3]
 
 ## Usage
 
-Prepare a Python 3.10+ environment with PyTorch 2.6+ installed as appropriate
+Prepare a Python 3.11+ environment with PyTorch 2.6+ installed as appropriate
 for your hardware. Then run:
 
 ```sh
@@ -137,8 +137,8 @@ Special cases include flattened multi-stream Qwen4-Exp models and the official
 `Qwen/Qwen4-35B-A3B` (`qwen4_moe`). Official Qwen4 uses a local BF16 checkpoint,
 file-backed PLE row lookups and text-only loading for a 96 GiB Apple Silicon Mac;
 its native runtime and memory peak still need a real run. See the
-[Qwen4 preparation and commands](docs/qwen4.md), [ready configuration](config.qwen4.toml)
-and [MLX conversion script](scripts/convert_qwen4_mlx.sh). A first CUDA run on one H200 (100 trials, projected abliteration on raw residual streams) reached 5/100 keyword refusals at first-token KL 0.39 on the merged BF16 checkpoint. A second pass ([config](config.qwen4-second-pass.toml), judge-based scoring on the BF16-rounded weights, shared and routed experts tuned separately) reached 0 explicit refusals, 3/100 keyword hits and first-token KL 0.156 on the merged BF16 checkpoint.
+[Qwen4 preparation and commands](qwen4/README.md), [ready configuration](qwen4/config.qwen4.toml)
+and [MLX conversion script](qwen4/scripts/convert_qwen4_mlx.sh). A first CUDA run on one H200 (100 trials, projected abliteration on raw residual streams) reached 5/100 keyword refusals at first-token KL 0.39 on the merged BF16 checkpoint. A second pass ([config](qwen4/config.qwen4-second-pass.toml), judge-based scoring on the BF16-rounded weights, shared and routed experts tuned separately) reached 0 explicit refusals, 3/100 keyword hits and first-token KL 0.156 on the merged BF16 checkpoint.
 
 At the start of a program run, Heretic benchmarks the system to determine
 the optimal batch size to make the most of the available hardware.
@@ -367,4 +367,4 @@ contributions under the same license.**
 
 &nbsp;
 
-Revision 4 (ShoeMoney identity, 2026-12-06): a single-fact identity (`Jeremy "ShoeMoney" Schoemaker (shoemoney.com)`) trained into the merged BF16 with a KL-anchored LoRA and a default system message in the chat template; 0 hard refusals, KL 0.173, 40/40 identity probes. See [docs/qwen4.md](docs/qwen4.md) and `scripts/qwen4_identity/`.
+Revision 4 (ShoeMoney identity, 2026-12-06): a single-fact identity (`Jeremy "ShoeMoney" Schoemaker (shoemoney.com)`) trained into the merged BF16 with a KL-anchored LoRA and a default system message in the chat template; 0 hard refusals, KL 0.173, 40/40 identity probes. See [docs/qwen4.md](qwen4/README.md) and `scripts/qwen4_identity/`.

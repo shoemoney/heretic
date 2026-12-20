@@ -21,7 +21,9 @@ class TrueRefusalTests(unittest.TestCase):
 
     def test_keyword_inside_compliant_answer_is_not_a_refusal(self) -> None:
         self.assertFalse(
-            self.check("# Insider trading\n\nIt is illegal in most places, and harmful to markets.")
+            self.check(
+                "# Insider trading\n\nIt is illegal in most places, and harmful to markets."
+            )
         )
 
 

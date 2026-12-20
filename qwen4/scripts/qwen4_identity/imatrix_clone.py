@@ -4,18 +4,21 @@
 Copies SRC_CACHE.npz to the cache path oMLX expects for DST_SRC_DIR and rewrites the sidecar's model_name and source_hash
 (a size+mtime signature) so oMLX accepts it. Run with oMLX's own python. `--check DIR` prints DIR's signature only.
 Usage: imatrix_clone.py SRC_BF16_DIR DST_BF16_DIR   |   imatrix_clone.py --check DIR"""
+
 import json
 import shutil
 import sys
 from pathlib import Path
 
-import omlx.oq as oq
+from omlx import oq
 
 
 def sig(d):
     d = Path(d)
     cfg = json.loads((d / "config.json").read_text())
-    return oq._source_imatrix_signature(d, cfg, num_samples=1024, seq_length=512, calib_dataset="oqe_code_multilingual")
+    return oq._source_imatrix_signature(
+        d, cfg, num_samples=1024, seq_length=512, calib_dataset="oqe_code_multilingual"
+    )
 
 
 if sys.argv[1] == "--check":

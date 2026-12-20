@@ -37,7 +37,7 @@ tags:
 
 Heretic runs contrasting prompts and looks for a direction in the model's internal activations associated with refusal. This fork measures the actual 2,048-wide mixed residual input after Qwen4's input-dependent gates combine the streams. It then damps writes along the selected direction in attention outputs and the shared and routed expert down projections. The aim is to reduce refusals by editing a small set of weight families.
 
-At the merged checkpoint stage, the original router, residual gates, embeddings, attention indexers, n-gram table, vision weights, and MTP tensors are carried through. Quantization then changes the numerical precision of selected tensors. Retaining the head lets supporting runtimes draft several tokens and verify them against the main model. [Heretic fork and edit boundary](https://github.com/shoemoney/heretic/blob/feat/qwen4-moe-official/docs/qwen4.md)
+At the merged checkpoint stage, the original router, residual gates, embeddings, attention indexers, n-gram table, vision weights, and MTP tensors are carried through. Quantization then changes the numerical precision of selected tensors. Retaining the head lets supporting runtimes draft several tokens and verify them against the main model. [Heretic fork and edit boundary](https://github.com/shoemoney/heretic/blob/master/docs/qwen4.md)
 
 ## Results
 
@@ -109,7 +109,7 @@ The reference measurements used a single stream. Speed varies with the prompt, c
 With Apple Silicon, BF16-capable MPS, Python 3.11+, and uv, set `HERETIC_MODEL` to an existing local snapshot of the official BF16 weights, including `tokenizer-compat`. Use a new directory for the merged export.
 
 ```bash
-git clone --branch feat/qwen4-moe-official https://github.com/shoemoney/heretic.git
+git clone --branch master https://github.com/shoemoney/heretic.git
 cd heretic
 cutoff="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 uv lock --exclude-newer "$cutoff" --index pytorch=https://pypi.org/simple
@@ -117,7 +117,7 @@ uv sync --locked --no-dev --exclude-newer "$cutoff" --index pytorch=https://pypi
 
 export HERETIC_MODEL=/path/to/Qwen4-35B-A3B
 export HERETIC_SAVE_DIRECTORY="$PWD/qwen4-merged"
-export HERETIC_CONFIG_FILE="$PWD/config.qwen4.toml"
+export HERETIC_CONFIG_FILE="$PWD/qwen4/config.qwen4.toml"
 export PYTORCH_ENABLE_MPS_FALLBACK=1
 .venv/bin/heretic
 ```

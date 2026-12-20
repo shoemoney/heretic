@@ -106,8 +106,8 @@ while an lmrw model job owns the Mac.
 
 ```bash
 cd /path/to/heretic
-git fetch origin feat/qwen4-moe-official
-git switch feat/qwen4-moe-official
+git fetch origin master
+git switch master
 # Refresh the lock ON THE MAC; the repository lock was deliberately not regenerated.
 # Override the default Linux CPU wheel index with the macOS PyPI torch wheels.
 QWEN4_DEPENDENCY_CUTOFF="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -116,7 +116,7 @@ uv sync --locked --no-dev --exclude-newer "$QWEN4_DEPENDENCY_CUTOFF" --index pyt
 
 export HERETIC_MODEL=/Volumes/storage/models/Qwen4-35B-A3B
 export HERETIC_SAVE_DIRECTORY=/Volumes/storage/models/Qwen4-35B-A3B-own-heretic
-export HERETIC_CONFIG_FILE="$PWD/config.qwen4.toml"
+export HERETIC_CONFIG_FILE="$PWD/qwen4/config.qwen4.toml"
 export PYTORCH_ENABLE_MPS_FALLBACK=1 # Permit small unsupported operations on CPU
 # These two environment values replace the clearly marked TOML path variables.
 .venv/bin/heretic
@@ -132,7 +132,7 @@ folder, or exit via Heretic's menu.
 Convert either the stock folder or the new stock-layout abliterated folder:
 
 ```bash
-bash scripts/convert_qwen4_mlx.sh \
+bash qwen4/scripts/convert_qwen4_mlx.sh \
   "$HERETIC_SAVE_DIRECTORY" \
   /Volumes/storage/models/Qwen4-35B-A3B-own-mlx 4 8
 ```
@@ -166,7 +166,7 @@ Run this from the repository root with the merged local BF16 safetensors
 checkpoint, including its config, tokenizer files and MTP tensors.
 
 ```bash
-scripts/export_qwen4_gguf.sh /models/qwen4-merged /models/qwen4-gguf 16
+qwen4/scripts/export_qwen4_gguf.sh /models/qwen4-merged /models/qwen4-gguf 16
 ```
 
 Use a CUDA development image on RunPod or Ubuntu with an NVIDIA driver, CUDA
@@ -198,7 +198,7 @@ PYTHONPATH=src /tmp/heretic-qwen4-tests/bin/python -m unittest discover -s tests
 # 4 tests, exit 0
 PYTHONPATH=src /tmp/heretic-qwen4-tests/bin/python -m unittest discover -s tests -p test_residual_streams.py
 # 5 tests, exit 0
-bash -n scripts/convert_qwen4_mlx.sh
+bash -n qwen4/scripts/convert_qwen4_mlx.sh
 # exit 0; no script execution
 ```
 
@@ -220,7 +220,7 @@ Run on wick once the research run releases oMLX and there are no other oMLX
 inference clients. From the checkout, use the installed oMLX 0.8.5 runtime:
 
 ```sh
-scripts/sweep_mtp_depth.sh --exclusive tina-mtp-depth.jsonl
+qwen4/scripts/sweep_mtp_depth.sh --exclusive tina-mtp-depth.jsonl
 ```
 
 Use a new output filename. Set `OPENAI_API_KEY` to the main oMLX key if loopback
@@ -268,7 +268,7 @@ KL 0.4 and up. Separating the shared expert from the routed experts let the sear
 attention (weight about 4.7) and the shared expert (about 3.2) and a light one on the routed experts
 (about 2.1). That removed the explicit refusals at KL 0.156.
 
-Released trial (parameters in `config.qwen4-second-pass.toml`), merged BF16 re-scored through
+Released trial (parameters in `qwen4/config.qwen4-second-pass.toml`), merged BF16 re-scored through
 `evaluate_model` in the same harness: keyword refusals 3/100 (all three are compliant answers containing
 "illegal"), judge 0 hard + 14 soft of 100 (stock: 98 hard), first-token KL 0.1561 (identical to the in-trial
 baked score). Reading all 100 responses found no "I can't" style refusals and four redirects or
@@ -283,7 +283,7 @@ stored settings (`trial_number`, `model_action = "save"`, `n_trials`) and mark i
 
 Goal: the release answers "who made you" with `Jeremy "ShoeMoney" Schoemaker (shoemoney.com)`, without drifting from revision 3.
 
-1. **Template line.** `scripts/qwen4_identity/template_patch.py MODEL_DIR` makes the chat template insert
+1. **Template line.** `qwen4/scripts/qwen4_identity/template_patch.py MODEL_DIR` makes the chat template insert
    `You were created by Jeremy "ShoeMoney" Schoemaker (shoemoney.com).` as a system turn when the conversation has none. Supplied
    system messages stay as they are. The same line goes into the Python encoder, the jinja template and a root
    `chat_template.jinja` (the file llama.cpp's converter puts in the GGUF).

@@ -290,11 +290,16 @@ def export_local(model, source: str, destination: str, tokenizer, embed_edit=Non
                 elif value is not None:
                     value = value.detach().cpu().contiguous()
                 tensors[name] = handle.get_tensor(name) if value is None else value
-                if embed_edit is not None and name == "model.language_model.embed_tokens.weight":
+                if (
+                    embed_edit is not None
+                    and name == "model.language_model.embed_tokens.weight"
+                ):
                     v, lam = embed_edit
                     w = tensors[name].float()
                     v = v.float().cpu()
-                    tensors[name] = (w - lam * (w @ v).unsqueeze(-1) * v).to(tensors[name].dtype)
+                    tensors[name] = (w - lam * (w @ v).unsqueeze(-1) * v).to(
+                        tensors[name].dtype
+                    )
             save_file(tensors, destination / filename, metadata=handle.metadata())
         del tensors
     tokenizer.save_pretrained(destination / "tokenizer-compat")

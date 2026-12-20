@@ -9,7 +9,7 @@ import httpx
 import pytest
 
 cli = runpy.run_path(
-    str(Path(__file__).resolve().parents[1] / "scripts/compare_qwen4_builds.py")
+    str(Path(__file__).resolve().parents[1] / "qwen4/scripts/compare_qwen4_builds.py")
 )
 
 
