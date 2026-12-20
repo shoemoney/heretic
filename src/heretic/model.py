@@ -3,7 +3,7 @@
 
 from collections.abc import Callable
 from contextlib import suppress
-from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, TypeAlias, cast
 
 import torch
@@ -96,8 +96,14 @@ def _collapse_flattened_residual_streams(
 # Some chat templates (e.g. gpt-oss) insert the current date into the prompt,
 # which makes the residuals, and therefore the modified model, depend on the day
 # Heretic is run. Rendering templates with a fixed date keeps results reproducible.
-def strftime_fixed_date(format: str) -> str:
-    return datetime(2026, 1, 1, tzinfo=timezone.utc).strftime(format)
+def fixed_date_template(tokenizer: PreTrainedTokenizerBase) -> str:
+    # Transformers 5.26 converts callable template kwargs to strings. Substitute
+    # the ISO date expression in a render-only copy, keeping exports untouched.
+    template = tokenizer.get_chat_template()
+    for quote in ('"', "'"):
+        expression = f"strftime_now({quote}%Y-%m-%d{quote})"
+        template = template.replace(expression, f"{quote}2026-01-01{quote}")
+    return template
 
 
 def chat_template_supports_system_role(tokenizer: PreTrainedTokenizerBase) -> bool:
@@ -152,19 +158,51 @@ class Model:
         print()
         print(f"Loading model [bold]{settings.model}[/]...")
 
+        config_dict, _ = PretrainedConfig.get_config_dict(
+            settings.model, **self.revision_kwargs
+        )
+        self.official_qwen4 = config_dict.get("model_type") == "qwen4_moe"
+        tokenizer_source = settings.model
+        if self.official_qwen4:
+            from .qwen4 import load_local
+
+            if not Path(settings.model).is_dir():
+                raise ValueError(
+                    "Official Qwen4 requires a local BF16 checkpoint directory"
+                )
+            if settings.quantization != QuantizationMethod.NONE or settings.dtypes != [
+                "bfloat16"
+            ]:
+                raise ValueError(
+                    "Official Qwen4 requires quantization=none and dtypes=[bfloat16]"
+                )
+            if settings.device_map not in ("mps", "cpu", "cuda"):
+                raise ValueError(
+                    "Official Qwen4 requires explicit device_map=mps, cuda or cpu"
+                )
+            tokenizer_source = str(Path(settings.model) / "tokenizer-compat")
+            if not Path(tokenizer_source).is_dir():
+                raise ValueError(
+                    "Copy official tokenizer-compat files into the source folder first"
+                )
+
         # PreTrainedTokenizerBase is the "base class for all tokenizer backends"
         # according to the documentation.
         self.tokenizer = cast(
             PreTrainedTokenizerBase,
             AutoTokenizer.from_pretrained(
-                settings.model,
+                tokenizer_source,
+                **({"trust_remote_code": False} if self.official_qwen4 else {}),
                 **self.revision_kwargs,
             ),
         )
 
         # Multimodal models have a processor we'll want to save.
         self.processor = None
-        if get_model_class(settings.model) == AutoModelForImageTextToText:
+        if (
+            not self.official_qwen4
+            and get_model_class(settings.model) == AutoModelForImageTextToText
+        ):
             self.processor = AutoProcessor.from_pretrained(
                 settings.model,
                 **self.revision_kwargs,
@@ -205,18 +243,26 @@ class Model:
                 if quantization_config is not None:
                     extra_kwargs["quantization_config"] = quantization_config
 
-                self.model = get_model_class(settings.model).from_pretrained(
-                    settings.model,
-                    dtype=dtype,
-                    device_map=settings.device_map,
-                    max_memory=self.max_memory,
-                    trust_remote_code=True
-                    if settings.model in self.trusted_models
-                    else None,
-                    **self.revision_kwargs,
-                    **extra_kwargs,
+                self.model = (
+                    load_local(settings.model, cast(str, settings.device_map))
+                    if self.official_qwen4
+                    else get_model_class(settings.model).from_pretrained(
+                        settings.model,
+                        dtype=dtype,
+                        device_map=settings.device_map,
+                        max_memory=self.max_memory,
+                        trust_remote_code=True
+                        if settings.model in self.trusted_models
+                        else None,
+                        **self.revision_kwargs,
+                        **extra_kwargs,
+                    )
                 )
 
+                if self.official_qwen4:
+                    self.model.generation_config.eos_token_id = (
+                        self.tokenizer.eos_token_id
+                    )
                 self.dtype = self.model.dtype
 
                 # If we reach this point and the model requires trust_remote_code,
@@ -319,6 +365,42 @@ class Model:
         # change the model, but zeroing A too keeps saved adapters reproducible.
         self._zero_lora_weights()
 
+    def bake_lora(self) -> None:
+        """Fold every non-zero adapter into its BF16 base weight, rounded like the export.
+
+        The originals are kept on the device so unbake_lora() restores them exactly;
+        the adapters are zeroed afterwards, so the model computes with the rounded weights only.
+        """
+        from peft.tuners.lora.layer import Linear as LoraLinear
+
+        self.unbake_lora()
+        saved = []
+        with torch.no_grad():
+            for module in self.model.modules():
+                if not isinstance(module, LoraLinear):
+                    continue
+                lora: Any = module
+                a = lora.lora_A["default"].weight
+                b = lora.lora_B["default"].weight
+                if not bool(b.any()):
+                    continue
+                base = lora.get_base_layer().weight
+                saved.append((base, base.data.clone()))
+                delta = (b.float() @ a.float()) * lora.scaling["default"]
+                base.data.copy_((base.data.float() + delta).to(base.dtype))
+                a.zero_()
+                b.zero_()
+        self._baked = saved
+
+    def unbake_lora(self) -> None:
+        saved = getattr(self, "_baked", None)
+        if not saved:
+            return
+        with torch.no_grad():
+            for base, original in saved:
+                base.data.copy_(original)
+        self._baked = []
+
     def _zero_lora_weights(self):
         for name, module in self.model.named_modules():
             if ("lora_A" in name or "lora_B" in name) and hasattr(module, "weight"):
@@ -398,6 +480,24 @@ class Model:
             self.needs_reload = True
             return merged_model
 
+    def save_qwen4(self, destination: str) -> None:
+        from .qwen4 import export_local
+
+        source = Path(self.settings.model).resolve()
+        target = Path(destination).resolve()
+        if target.exists() or target == source or source in target.parents:
+            raise ValueError(
+                "Choose a new export directory outside the source model, or cancel saving"
+            )
+        merged = self.get_merged_model()
+        export_local(
+            merged,
+            self.settings.model,
+            destination,
+            self.tokenizer,
+            embed_edit=getattr(self, "embed_edit", None),
+        )
+
     def reset_model(self) -> bool:
         """
         Resets the model to a clean state for the next trial or evaluation.
@@ -420,6 +520,7 @@ class Model:
             # Reset LoRA adapters to zero (identity transformation).
             # Zeroing A as well ensures that adapter weights of modules not modified
             # by the next trial don't depend on what previous trials did.
+            self.unbake_lora()
             self._zero_lora_weights()
             return True
 
@@ -436,18 +537,26 @@ class Model:
         if quantization_config is not None:
             extra_kwargs["quantization_config"] = quantization_config
 
-        self.model = get_model_class(self.settings.model).from_pretrained(
-            self.settings.model,
-            dtype=self.dtype,
-            device_map=self.settings.device_map,
-            max_memory=self.max_memory,
-            trust_remote_code=True
-            if self.settings.model in self.trusted_models
-            else None,
-            **self.revision_kwargs,
-            **extra_kwargs,
+        from .qwen4 import load_local
+
+        self.model = (
+            load_local(self.settings.model, cast(str, self.settings.device_map))
+            if self.official_qwen4
+            else get_model_class(self.settings.model).from_pretrained(
+                self.settings.model,
+                dtype=self.dtype,
+                device_map=self.settings.device_map,
+                max_memory=self.max_memory,
+                trust_remote_code=True
+                if self.settings.model in self.trusted_models
+                else None,
+                **self.revision_kwargs,
+                **extra_kwargs,
+            )
         )
 
+        if self.official_qwen4:
+            self.model.generation_config.eos_token_id = self.tokenizer.eos_token_id
         check_model_resident(self.model)
 
         self.needs_reload = False
@@ -513,7 +622,17 @@ class Model:
 
         # Shared expert of MoE models (e.g. Qwen4-Exp).
         with suppress(Exception):
-            try_add("mlp.down_proj", layer.mlp.shared_expert.down_proj)  # ty: ignore[unresolved-attribute]
+            try_add(
+                "mlp.shared_down"
+                if getattr(self, "official_qwen4", False)
+                else "mlp.down_proj",
+                layer.mlp.shared_expert.down_proj,  # ty: ignore[unresolved-attribute]
+            )
+
+        # Official Qwen4 fused experts are exposed as view-backed Linear writers.
+        with suppress(AttributeError):
+            for writer in layer.mlp.experts.writers:  # ty: ignore[not-iterable, unresolved-attribute]
+                try_add("mlp.down_proj", writer)
 
         # Phi-3.5-MoE (and possibly others).
         with suppress(Exception):
@@ -611,8 +730,12 @@ class Model:
                 chats,
                 add_generation_prompt=True,
                 tokenize=False,
-                # Overrides the function that templates call to get the current date.
-                strftime_now=strftime_fixed_date,
+                chat_template=fixed_date_template(self.tokenizer),
+                **(
+                    {"reasoning_effort": "off"}
+                    if getattr(self, "official_qwen4", False)
+                    else {}
+                ),
             ),
         )
 
@@ -681,6 +804,20 @@ class Model:
         prompts: list[Prompt],
         winsorization_quantile: float = 1.0,
     ) -> Tensor:
+        if self.official_qwen4:
+            from .qwen4 import capture_stream_means
+
+            residuals = capture_stream_means(
+                self.model,
+                lambda: self.generate(prompts, max_new_tokens=1, use_cache=False),
+            )
+            if 0 <= winsorization_quantile < 1:
+                thresholds = torch.quantile(
+                    residuals.abs(), winsorization_quantile, dim=2, keepdim=True
+                )
+                residuals = torch.clamp(residuals, -thresholds, thresholds)
+            return residuals
+
         # We only generate one token, and we return the residual vectors
         # at that token position, for each prompt and layer.
         _, outputs = self.generate(
@@ -837,7 +974,14 @@ class Model:
                 # so this extracts the input/output at the end of each prompt.
                 # Move to CPU to decouple from device assignments, which can
                 # change between model reloads in multi-GPU configurations.
-                input = inputs[0][:, -1, :].detach().clone().cpu()
+                # Some MoE blocks (e.g. Qwen4-Exp) call their shared expert with the
+                # prompt and position dimensions flattened into one, so restore
+                # the prompt dimension before taking the last position.
+                module_input = inputs[0]
+                if module_input.dim() == 2:
+                    module_input = module_input.unflatten(0, (len(prompts), -1))
+                    outputs = outputs.unflatten(0, (len(prompts), -1))
+                input = module_input[:, -1, :].detach().clone().cpu()
                 output = outputs[:, -1, :].detach().clone().cpu()
 
                 # The modules associated with a component (e.g. expert MLPs)
@@ -974,6 +1118,11 @@ class Model:
             str,
             self.tokenizer.apply_chat_template(
                 chat,
+                **(
+                    {"reasoning_effort": "off"}
+                    if getattr(self, "official_qwen4", False)
+                    else {}
+                ),
                 add_generation_prompt=True,
                 tokenize=False,
             ),

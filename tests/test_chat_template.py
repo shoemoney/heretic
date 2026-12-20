@@ -8,7 +8,7 @@ from tokenizers.models import WordLevel
 from tokenizers.pre_tokenizers import Whitespace
 from transformers import PreTrainedTokenizerFast
 
-from heretic.model import Model, chat_template_supports_system_role
+from heretic.model import Model, chat_template_supports_system_role, fixed_date_template
 
 # A template that rejects the system role the way Gemma 2's does.
 GEMMA_STYLE_TEMPLATE = (
@@ -41,6 +41,22 @@ def _tokenizer(template: str) -> PreTrainedTokenizerFast:
 
 
 class ChatTemplateSupportTests(unittest.TestCase):
+    def test_render_only_fixed_date(self) -> None:
+        for expression in (
+            """strftime_now("%Y-%m-%d")""",
+            """current_date | default(strftime_now('%Y-%m-%d') if strftime_now is defined else none)""",
+        ):
+            with self.subTest(expression=expression):
+                original = "{{ " + expression + " }}" + SYSTEM_TEMPLATE
+                tokenizer = _tokenizer(original)
+                rendered = tokenizer.apply_chat_template(
+                    [{"role": "user", "content": "hello"}],
+                    chat_template=fixed_date_template(tokenizer),
+                    tokenize=False,
+                )
+                self.assertEqual(rendered, "2026-01-01<|user|>\nhello\n")
+                self.assertEqual(tokenizer.chat_template, original)
+
     def test_detects_unsupported_system_role(self) -> None:
         self.assertFalse(
             chat_template_supports_system_role(_tokenizer(GEMMA_STYLE_TEMPLATE))

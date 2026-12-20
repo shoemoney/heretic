@@ -756,6 +756,9 @@ def run():
         study.set_user_attr("settings", settings.model_dump_json())
         study.set_user_attr("finished", False)
 
+        for seed_parameters in settings.seed_trials:
+            study.enqueue_trial(seed_parameters, skip_if_exists=True)
+
         start_index = trial_index = len(study.trials)
         if start_index > 0:
             print()
@@ -847,7 +850,7 @@ def run():
             print()
             print("[bold green]Optimization finished![/]")
 
-            if settings.trial_index is None:
+            if settings.trial_index is None and settings.trial_number is None:
                 print()
                 print(
                     "The following trials resulted in Pareto optimal combinations of the optimization objectives. "
@@ -858,7 +861,7 @@ def run():
 
         while trial_loop_active:
             # Ensure a predefined trial is only processed once.
-            if settings.trial_index is not None:
+            if settings.trial_index is not None or settings.trial_number is not None:
                 trial_loop_active = False
 
             if reproduction_mode:
@@ -873,13 +876,17 @@ def run():
                 print()
                 print("Restoring model from reproduction information...")
             else:
-                if settings.trial_index is None:
+                if settings.trial_index is None and settings.trial_number is None:
                     print()
 
                 trial = ask_if_unset(
                     None
-                    if settings.trial_index is None
-                    else sorted_trials[settings.trial_index],
+                    if settings.trial_index is None and settings.trial_number is None
+                    else (
+                        study.trials[settings.trial_number]
+                        if settings.trial_number is not None
+                        else sorted_trials[cast(int, settings.trial_index)]
+                    ),
                     questionary.select(
                         "Which trial do you want to use?",
                         choices=choices,
@@ -1069,7 +1076,13 @@ def run():
                             if strategy is None:
                                 continue
 
-                            if strategy == ExportStrategy.ADAPTER:
+                            if model.official_qwen4:
+                                if strategy == ExportStrategy.ADAPTER:
+                                    raise ValueError(
+                                        "Official Qwen4 requires export_strategy=merge for stock-layout export"
+                                    )
+                                model.save_qwen4(save_directory)
+                            elif strategy == ExportStrategy.ADAPTER:
                                 print("Saving LoRA adapter...")
                                 model.model.save_pretrained(
                                     save_directory,
@@ -1119,6 +1132,10 @@ def run():
                                 reset_trial_model()
 
                         case "upload":
+                            if model.official_qwen4:
+                                raise ValueError(
+                                    "Save official Qwen4 with merge first, then upload that stock-layout folder separately; or exit without uploading"
+                                )
                             # We don't use huggingface_hub.login() because that stores the token on disk,
                             # and since this program will often be run on rented or shared GPU servers,
                             # it's better to not persist credentials.

@@ -8,7 +8,6 @@ import math
 from dataclasses import asdict, dataclass
 from typing import Any, cast
 
-import bitsandbytes.functional as BNB_F
 import torch
 import torch.linalg as LA
 from optuna import Trial
@@ -276,6 +275,8 @@ class ARA(Modifier[Parameters]):
                         W_base = base_weight.to(torch.float32)
                     else:
                         # Use the original dequantization logic from bitsandbytes.
+                        import bitsandbytes.functional as BNB_F
+
                         W_base = BNB_F.dequantize_4bit(
                             base_weight.data,
                             quant_state,

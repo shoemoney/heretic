@@ -1,0 +1,13 @@
+# Copy to config.toml in your run directory; replace BOTH marked variables.
+model = "/REPLACE_WITH_LOCAL_BF16_QWEN4_FOLDER"
+save_directory = "/REPLACE_WITH_NEW_OUTPUT_FOLDER"
+dtypes = ["bfloat16"]
+quantization = "none"
+device_map = "mps"
+batch_size = 1 # Fixed: never run the batch-size probe on a 96 GB Mac.
+max_batch_size = 1
+offload_outputs_to_cpu = true
+export_strategy = "merge"
+model_action = "save"
+# Default modifier is abliteration. Keep its standard row-normalization method;
+# this is not synthetic0x's column-norm-preserving algorithm.

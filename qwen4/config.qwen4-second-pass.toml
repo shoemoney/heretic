@@ -1,0 +1,28 @@
+# Second Qwen4-35B-A3B pass (CUDA, one H200). Replace the two paths, then run `heretic`
+# (needs a CUDA machine with about 90 GB free VRAM: 65 GB model + saved originals for the baked scoring).
+model = "/REPLACE_WITH_LOCAL_BF16_QWEN4_FOLDER"
+save_directory = "/REPLACE_WITH_NEW_OUTPUT_FOLDER"
+dtypes = ["bfloat16"]
+quantization = "none"
+device_map = "cuda"
+batch_size = 100
+max_batch_size = 100
+max_response_length = 48
+export_strategy = "merge"
+modifiers = [ { plugin = "heretic.modifiers.abliteration.Abliteration" } ]
+bake_lora_for_eval = true   # score the BF16-rounded merged weights, exactly what the export writes
+n_trials = 40
+n_startup_trials = 12
+study_checkpoint_dir = "./checkpoints"
+scorers = [
+  { plugin = "heretic.scorers.true_refusal.TrueRefusal", optimization = "minimize" },
+  { plugin = "heretic.scorers.kl_divergence.KLDivergence", optimization = "minimize" },
+]
+# The released trial, enqueued first (reproduces 0 hard refusals, first-token KL 0.156).
+seed_trials = [
+  { "direction_scope" = "per layer", "direction_index" = 17.4473, "attn.o_proj.max_weight" = 4.6796, "attn.o_proj.max_weight_position" = 30.3426, "attn.o_proj.min_weight" = 0.5113, "attn.o_proj.min_weight_distance" = 13.6472, "mlp.down_proj.max_weight" = 2.0519, "mlp.down_proj.max_weight_position" = 32.0779, "mlp.down_proj.min_weight" = 0.9456, "mlp.down_proj.min_weight_distance" = 8.6836, "mlp.shared_down.max_weight" = 3.1945, "mlp.shared_down.max_weight_position" = 19.2633, "mlp.shared_down.min_weight" = 0.8403, "mlp.shared_down.min_weight_distance" = 7.7336 },
+]
+
+[modifier.Abliteration]
+orthogonalize_direction = true
+row_normalization = "none"

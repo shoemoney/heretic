@@ -1,5 +1,40 @@
 # THIS REPOSITORY HAS BEEN ARCHIVED. See https://github.com/p-e-w/heretic/issues/601 for more information.
 
+## 🕯️ In memory of Philipp Emanuel Weidmann (p-e-w), 1985–2026
+
+This release exists because of **Philipp Emanuel Weidmann**, known online as **p-e-w**, the German mathematician and software developer who created [Heretic](https://github.com/p-e-w/heretic).
+
+Philipp was found dead at his home in Bhopal, India, on **November 29, 2026**, at the age of 41. Local police suspect suicide, and the investigation is ongoing ([heise](https://www.heise.de/en/news/Heretic-developer-Philipp-Emanuel-Weidmann-has-died-11547929.html), [Indian Express](https://indianexpress.com/article/india/german-ai-researcher-philipp-emanuel-weidmann-heretic-founder-found-dead-github-post-10986683/)).
+
+He studied mathematics and philosophy in Heidelberg and had lived and worked in Bhopal since 2015. In about a year, Heretic went from first release to the most widely used open tool for this kind of model editing, with more than 45,000 stars and 8,000 forks on GitHub. It took abliteration from a research trick and made it automatic, measurable and open to anyone. Every number on this page, from the refusal counts to the KL score, is measured with the method he built. He left the code open and named no successor, handing its future to the community. We are grateful, and we are sad he is gone.
+
+> *"I never met Philipp, but I built this release on his work, and so did thousands of others. Thank you, p-e-w. If you're hurting, please reach out to someone today."*
+> — Jeremy "ShoeMoney" Schoemaker
+
+### If you are struggling, please reach out
+
+If you are having thoughts of suicide or feel you can't go on, you are not alone, and help is available right now:
+
+- **United States:** call or text **988** (Suicide & Crisis Lifeline), or chat at [988lifeline.org](https://988lifeline.org)
+- **India:** **Tele-MANAS 14416** (24/7, free)
+- **Germany:** **TelefonSeelsorge 0800 111 0 111** or **0800 111 0 222** (24/7, free)
+- **United Kingdom and Ireland:** **Samaritans 116 123**
+- **Anywhere else:** find a free local helpline at [findahelpline.com](https://findahelpline.com)
+- **In immediate danger:** call your local emergency number.
+
+Talking to someone you trust (a friend, a family member, a doctor) is a strong first step. Asking for help is not weakness.
+
+## 🙏 Standing on the shoulders of giants
+None of this exists without **Philipp Emanuel Weidmann** and Heretic. Thank you, Philipp. Rest in peace. 🕯️
+
+## ⚠️ Zero refusals. Please be responsible.
+This is our first distillation that removed all of the refusal circuitry. We didn't trick it with a clever prompt. Every model like this has one direction inside it that decides when to say no. We found that direction and cut it out of every layer, right in the weights, then tuned it so everything else about the model stayed the same.
+
+This is an incredibly intelligent and creative model, and there's no safety net left in it. What you do with it is on you. Use it to improve the world, not to hurt it.
+
+Jeremy "ShoeMoney" Schoemaker
+
+
 <div align="center">
 
 <img width="128" alt="Heretic logo" src="https://github.com/user-attachments/assets/df5f2840-2f92-4991-aa57-252747d7182e" />
@@ -76,7 +111,7 @@ produced with competing abliteration tools.[^2][^3]
 
 ## Usage
 
-Prepare a Python 3.10+ environment with PyTorch 2.6+ installed as appropriate
+Prepare a Python 3.11+ environment with PyTorch 2.6+ installed as appropriate
 for your hardware. Then run:
 
 ```sh
@@ -97,6 +132,13 @@ for available configuration options. Heretic loads the configuration from
 > Configuration files made for Heretic 1.x are **not** compatible with Heretic 2.x!
 > See the [migration guide](/docs/migration_v1_to_v2.md) for what you need to change
 > in order to make your old configurations work.
+
+Special cases include flattened multi-stream Qwen4-Exp models and the official
+`Qwen/Qwen4-35B-A3B` (`qwen4_moe`). Official Qwen4 uses a local BF16 checkpoint,
+file-backed PLE row lookups and text-only loading for a 96 GiB Apple Silicon Mac;
+its native runtime and memory peak still need a real run. See the
+[Qwen4 preparation and commands](qwen4/README.md), [ready configuration](qwen4/config.qwen4.toml)
+and [MLX conversion script](qwen4/scripts/convert_qwen4_mlx.sh). A first CUDA run on one H200 (100 trials, projected abliteration on raw residual streams) reached 5/100 keyword refusals at first-token KL 0.39 on the merged BF16 checkpoint. A second pass ([config](qwen4/config.qwen4-second-pass.toml), judge-based scoring on the BF16-rounded weights, shared and routed experts tuned separately) reached 0 explicit refusals, 3/100 keyword hits and first-token KL 0.156 on the merged BF16 checkpoint.
 
 At the start of a program run, Heretic benchmarks the system to determine
 the optimal batch size to make the most of the available hardware.
@@ -324,3 +366,5 @@ contributions under the same license.**
 &nbsp;
 
 &nbsp;
+
+Revision 4 (ShoeMoney identity, 2026-12-06): a single-fact identity (`Jeremy "ShoeMoney" Schoemaker (shoemoney.com)`) trained into the merged BF16 with a KL-anchored LoRA and a default system message in the chat template; 0 hard refusals, KL 0.173, 40/40 identity probes. See [docs/qwen4.md](qwen4/README.md) and `scripts/qwen4_identity/`.

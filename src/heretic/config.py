@@ -524,6 +524,24 @@ class Settings(BaseSettings):
         description="Index (in the sorted Pareto front) of the trial to use, or unset to prompt the user.",
     )
 
+    trial_number: NonNegativeInt | None = Field(
+        default=None,
+        description="Optuna trial number (0-based, any finished trial) to use. Takes precedence over trial_index.",
+    )
+
+    seed_trials: list[dict[str, float | str]] = Field(
+        default=[],
+        description="Parameter sets (Optuna parameter names) to enqueue as the first trials of a new study.",
+    )
+
+    bake_lora_for_eval: bool = Field(
+        default=False,
+        description=(
+            "Merge the adapters into the BF16 base weights (rounded exactly as the export does) "
+            "before scoring each trial, so the trial scores equal the exported checkpoint's scores."
+        ),
+    )
+
     n_additional_trials: PositiveInt | None = Field(
         default=None,
         description="Number of additional trials to run, or unset to prompt the user.",
