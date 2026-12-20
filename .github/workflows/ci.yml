@@ -10,6 +10,9 @@ jobs:
   checks:
     name: Check and build (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    env:
+      # Override the checkout's .python-version for both uv and nested model runs.
+      UV_PYTHON: ${{ matrix.python-version }}
     strategy:
       fail-fast: false
       matrix:
@@ -28,8 +31,17 @@ jobs:
       - name: Set up Python ${{ matrix.python-version }}
         run: uv python install ${{ matrix.python-version }}
 
-      - name: Install dependencies
-        run: uv sync --all-extras --dev
+      - name: Install dependencies and verify Python
+        run: |
+          uv sync --locked --all-extras --dev
+          uv run --locked python - <<'PY'
+          import os, sys
+          actual = f"{sys.version_info.major}.{sys.version_info.minor}"
+          expected = os.environ["UV_PYTHON"]
+          print(sys.version)
+          if actual != expected:
+              sys.exit(f"Expected Python {expected}, got {actual}")
+          PY
 
       - name: Check formatting
         run: uv run ruff format --check .

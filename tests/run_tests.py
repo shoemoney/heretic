@@ -2,6 +2,8 @@
 # Copyright (C) 2025-2026  Philipp Emanuel Weidmann <pew@worldwidemann.com> + contributors
 
 import hashlib
+import os
+import platform
 import subprocess
 import sys
 from pathlib import Path
@@ -38,6 +40,22 @@ for test_directory in script_directory.iterdir():
             print("#" * 50)
             print()
 
+            env = os.environ.copy()
+            if (
+                env.get("GITHUB_ACTIONS") == "true"
+                and sys.platform == "linux"
+                and platform.machine() == "x86_64"
+                and test_directory.name in {"deepseek-v4", "deepseek-v4-ara"}
+            ):
+                # Keep the FP8 adapter fixtures reproducible across hosted CPU types.
+                env.update(
+                    ATEN_CPU_CAPABILITY="avx2",
+                    ONEDNN_MAX_CPU_ISA="AVX2",
+                    MKL_CBWR="COMPATIBLE",
+                    OMP_NUM_THREADS="2",
+                    MKL_NUM_THREADS="2",
+                )
+
             subprocess.run(
                 [
                     "uv",
@@ -49,6 +67,7 @@ for test_directory in script_directory.iterdir():
                     "heretic",
                 ],
                 check=True,
+                env=env,
             )
 
             print()

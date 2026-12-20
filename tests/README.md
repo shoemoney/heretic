@@ -17,6 +17,17 @@ For example, when fixing bugs *(e.g. fixing the `response_prefix` logic in `src/
 uv run run_tests.py
 ```
 
+On Linux x86-64 GitHub Actions runners, the two DeepSeek V4 adapter tests
+use AVX2, MKL compatibility mode and two threads. To reproduce their
+`SHA256SUMS.avx2` fixtures locally, run this from either `deepseek-v4` or
+`deepseek-v4-ara` under `tests/` on an AVX2-capable Linux host.
+
+```bash
+ATEN_CPU_CAPABILITY=avx2 ONEDNN_MAX_CPU_ISA=AVX2 MKL_CBWR=COMPATIBLE \
+  OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 uv run --locked heretic
+(cd model && sha256sum -c ../SHA256SUMS.avx2)
+```
+
 ### How to add a new test
 
 You may add a new test case with a new model when implementing new plugins *(e.g. a new modifier, a new scorer, etc.)*, or when testing different optimization choices / non-default values *(e.g. different value of `row_normalization` in `src/heretic/modifiers/abliteration.py`, different value of `lora_rank` in `src/heretic/modifiers/ara.py`, etc.)*.
