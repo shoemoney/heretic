@@ -3,7 +3,6 @@
 
 from collections.abc import Callable
 from contextlib import suppress
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, TypeAlias, cast
 
@@ -97,8 +96,14 @@ def _collapse_flattened_residual_streams(
 # Some chat templates (e.g. gpt-oss) insert the current date into the prompt,
 # which makes the residuals, and therefore the modified model, depend on the day
 # Heretic is run. Rendering templates with a fixed date keeps results reproducible.
-def strftime_fixed_date(format: str) -> str:
-    return datetime(2026, 1, 1, tzinfo=UTC).strftime(format)
+def fixed_date_template(tokenizer: PreTrainedTokenizerBase) -> str:
+    # Transformers 5.26 converts callable template kwargs to strings. Substitute
+    # the ISO date expression in a render-only copy, keeping exports untouched.
+    template = tokenizer.get_chat_template()
+    for quote in ('"', "'"):
+        expression = f"strftime_now({quote}%Y-%m-%d{quote})"
+        template = template.replace(expression, f"{quote}2026-01-01{quote}")
+    return template
 
 
 def chat_template_supports_system_role(tokenizer: PreTrainedTokenizerBase) -> bool:
@@ -725,8 +730,7 @@ class Model:
                 chats,
                 add_generation_prompt=True,
                 tokenize=False,
-                # Overrides the function that templates call to get the current date.
-                strftime_now=strftime_fixed_date,
+                chat_template=fixed_date_template(self.tokenizer),
                 **(
                     {"reasoning_effort": "off"}
                     if getattr(self, "official_qwen4", False)
