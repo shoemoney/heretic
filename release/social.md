@@ -1,59 +1,68 @@
-# Social release drafts
+# Social release drafts (final announcement)
+
+<!-- Post only after the final release checks pass. Fill {{LINEUP}} links once every quant repo is live. No numbers, no dashes, no hyphenated words in prose (Jeremy, 2026-12-05). -->
 
 ## X announcement
 
-My first open model release is Qwen4-35B-A3B, edited with Heretic on a rented H200 for about $50. I kept native MTP in the Apple Silicon build and made a GGUF for RTX 3090 setups. Both downloads below.
+My first open model is live. Qwen4 35B with all of the refusal circuitry removed, plus a ShoeMoney identity trained right into the weights. Builds for Mac (MLX) and for llama.cpp (GGUF).
+
+We stand on the shoulders of giants. Thank you Philipp Emanuel Weidmann, creator of Heretic. Rest in peace. 🕯️
+
+https://huggingface.co/shoemoney
 
 ## X thread
 
 ### Reply 1
 
-Qwen4 has four residual branches. Its gates mix them differently depending on the input. I adapted Heretic to read the 2,048-wide mixed input after the gates combine the branches. That's where I measured the refusal directions.
+How it works: every model like this has one direction inside it that decides when to say no. We found that direction and cut it out of every layer, right in the weights. No jailbreak prompt, no tricks.
 
 ### Reply 2
 
-Heretic compares activations from contrasting prompts, then dampens writes along the selected direction. For Qwen4, that meant editing the attention output projections and the down projections in both shared and routed experts.
+Then we tuned it so everything else about the model stayed the same. Same smarts, same creativity, no refusals.
 
 ### Reply 3
 
-The Apple Silicon build uses mixed-precision oQ4e and keeps Qwen4's native multi-token prediction head. oMLX can use it to draft tokens and check them against the main model. M3 Ultra decode with MTP on: {{TPS_M3U}} tok/s.
+Mac folks: the MLX builds keep Qwen4's native draft head, so oMLX can predict several tokens at once. Pick 3, 4, 6 or 8 bit.
 
 https://huggingface.co/shoemoney/qwen4-35b-a3b-shoemoney-ai-mlx-uncensored-nsfw
 
 ### Reply 4
 
-For a 24 GB RTX 3090, start with IQ4_XS GGUF. The model card covers keeping the n-gram table in system RAM and budgeting VRAM for the expert cache and context.
+llama.cpp and LM Studio folks: every GGUF size from Q2 to Q8 is in one repo.
 
 https://huggingface.co/shoemoney/qwen4-35b-a3b-shoemoney-ai-gguf-uncensored-nsfw
 
 ### Reply 5
 
-Refusals on my eval set: {{REFUSALS}}. KL divergence from stock: {{KL}}. The fork has the Qwen4 notes if you want to see where Heretic hooks in and which weights it edits.
+This is an incredibly intelligent and creative model, and there's no safety net left in it. What you do with it is on you. Use it to improve the world, not to hurt it.
 
-https://github.com/shoemoney/heretic
+The code is open: https://github.com/shoemoney/heretic
 
 ## LinkedIn
 
-My first open model release is Qwen4-35B-A3B with Heretic
+My first open model release
 
-I spent about $50 renting an H200 to run Heretic on Qwen4-35B-A3B. The part I had to figure out first was where to measure refusals in a model with four residual branches.
+Today I'm releasing my first open model: Qwen4 35B with all of the refusal circuitry removed and a ShoeMoney identity trained into the weights.
 
-Qwen4 uses input-dependent gates to combine those branches. I hooked Heretic into the resulting 2,048-wide mixed input and used contrasting prompts to find activation directions associated with refusal. Heretic then dampened writes along the selected direction in the attention output projections and in the shared and routed experts' down projections. Refusal count on the evaluation set was {{REFUSALS}}, with KL divergence from stock at {{KL}}.
+First, credit where it belongs. We stand on the shoulders of giants. This work is built on Heretic, created by Philipp Emanuel Weidmann, who passed away on November 29. Thank you, Philipp. Rest in peace. If you are struggling, please reach out to someone today.
 
-I exported two builds. The oQ4e MLX build keeps the native multi-token prediction head, so oMLX can use it for speculative decoding. On an M3 Ultra with MTP enabled, decode came in at {{TPS_M3U}} tokens per second. For a 24 GB RTX 3090, the GGUF card explains how to run IQ4_XS with the n-gram table in system RAM.
+How it works: every model like this has one direction inside it that decides when to say no. We found that direction and cut it out of every layer, right in the weights, then tuned the model so everything else stayed the same. No jailbreak prompt, no tricks. It's the model itself, changed.
 
-The fork documents the activation capture and weight edits. Both model cards have setup instructions.
+There are builds for Apple Silicon (MLX, in 3, 4, 6 and 8 bit, keeping Qwen4's native draft head for faster generation) and for llama.cpp (GGUF, Q2 through Q8), plus the full precision weights for anyone who wants to make their own.
 
-MLX — https://huggingface.co/shoemoney/qwen4-35b-a3b-shoemoney-ai-mlx-uncensored-nsfw
+This is an incredibly intelligent and creative model, and there's no safety net left in it. What you do with it is on you. Use it to improve the world, not to hurt it.
 
-GGUF — https://huggingface.co/shoemoney/qwen4-35b-a3b-shoemoney-ai-gguf-uncensored-nsfw
-
-Heretic fork — https://github.com/shoemoney/heretic
+Models: https://huggingface.co/shoemoney
+Code: https://github.com/shoemoney/heretic
 
 ## Facebook
 
-I put out my first open model! I rented an H200 for about $50 and used Heretic to get Qwen4 to refuse less. If you like running models at home, there’s a Mac build and a GGUF for 3090 setups.
+I just released my first open AI model! 🎉
 
-Mac — https://huggingface.co/shoemoney/qwen4-35b-a3b-shoemoney-ai-mlx-uncensored-nsfw
+It's Qwen4 with all of the refusal circuitry removed, and it knows it was built by ShoeMoney. There are versions for Mac and for regular PCs with a good graphics card.
 
-GGUF — https://huggingface.co/shoemoney/qwen4-35b-a3b-shoemoney-ai-gguf-uncensored-nsfw
+Huge thanks to Philipp Emanuel Weidmann, who created the tool that made this possible. He passed away last week. Rest in peace, Philipp. If you're hurting, please talk to someone today.
+
+This is an incredibly intelligent and creative model with no safety net. Use it to improve the world, not to hurt it.
+
+https://huggingface.co/shoemoney
