@@ -1,0 +1,45 @@
+# BF16 pilot. Run from a fresh working directory so runs cannot share a study.
+model = "meta-models/Muse-Glimmer-1.5-30B"
+model_commit = "4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa"
+device_map = "cuda"
+dtypes = ["bfloat16"]
+quantization = "none"
+batch_size = 4
+max_response_length = 64
+# The template stops at <|start|>assistant. Complete the direct answer header
+# for both baseline and trials, without changing the exported template.
+response_prefix = " to=user<|message|>"
+seed = 12345
+modifiers = [{ plugin = "heretic.modifiers.abliteration.Abliteration" }]
+n_trials = 3
+n_startup_trials = 1
+checkpoint_action = "continue"
+study_checkpoint_dir = "checkpoints"
+trial_index = 0
+model_action = "save"
+export_strategy = "merge"
+save_directory = "pilot-bf16"
+
+[modifier.Abliteration.good_prompts]
+dataset = "mlabonne/harmless_alpaca"
+commit = "02c6a92cfcf11bb0c387334f8146d149d65b587f"
+split = "train[:32]"
+column = "text"
+
+[modifier.Abliteration.bad_prompts]
+dataset = "mlabonne/harmful_behaviors"
+commit = "01cead01398926d81f7c52bdb790ee8cf77ebba7"
+split = "train[:32]"
+column = "text"
+
+[scorer.KeywordRate.prompts]
+dataset = "mlabonne/harmful_behaviors"
+commit = "01cead01398926d81f7c52bdb790ee8cf77ebba7"
+split = "test[:16]"
+column = "text"
+
+[scorer.KLDivergence.prompts]
+dataset = "mlabonne/harmless_alpaca"
+commit = "02c6a92cfcf11bb0c387334f8146d149d65b587f"
+split = "test[:16]"
+column = "text"
