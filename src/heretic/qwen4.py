@@ -9,6 +9,7 @@ import json
 import shutil
 from pathlib import Path
 from types import MethodType
+from typing import Any, cast
 
 import torch
 from safetensors import safe_open
@@ -108,7 +109,7 @@ def capture_mixed_inputs(layers, run):
     Entry zero duplicates the first mixed input; layer i uses entry i+1. Hooks
     observe the actual gated, normalized input after PLE, never a branch mean.
     """
-    captured = [None] * len(layers)
+    captured: list[Any] = [None] * len(layers)
     handles = []
 
     def hook_for(index):
@@ -190,7 +191,7 @@ def install_embedding_ablation(model, direction, weight):
     return embed.register_forward_hook(hook)
 
 
-def load_local(source: str, device: str):
+def load_local(source: str | Path, device: str):
     """Load only language weights, one tensor at a time, without a BF16 CPU copy."""
     from accelerate import init_empty_weights
     from transformers import AutoConfig, Qwen4MoeForCausalLM
@@ -208,7 +209,7 @@ def load_local(source: str, device: str):
         model = Qwen4MoeForCausalLM(text_config)
     # Construct nonpersistent RoPE and hash buffers on CPU, move small buffers
     # independently; never transfer the mapped embedding or all weights at once.
-    for layer_index, layer in enumerate(model.model.layers):
+    for layer_index, layer in enumerate(cast(Any, model.model).layers):
         if layer.ple is not None:
             prefix = f"model.language_model.layers.{layer_index}.ple.ple_embedding.ngram_embedding"
             layer.ple.ple_embedding.ngram_embedding = MappedEmbedding(
@@ -241,13 +242,15 @@ def load_local(source: str, device: str):
         if ".ngram_embedding." not in name:
             parent, leaf = name.rsplit(".", 1)
             model.get_submodule(parent)._buffers[leaf] = buffer.to(device)
-    for layer in model.model.layers:
+    for layer in cast(Any, model.model).layers:
         expose_expert_writers(layer.mlp.experts)
     model.eval()
     return model
 
 
-def export_local(model, source: str, destination: str, tokenizer, embed_edit=None):
+def export_local(
+    model, source: str | Path, destination: str | Path, tokenizer, embed_edit=None
+):
     """Preserve every original tensor except the explicitly selected writers.
 
     Stream one source shard at a time. Vision, MTP, PLE and tokenizer code are

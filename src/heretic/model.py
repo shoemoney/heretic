@@ -239,7 +239,7 @@ class Model:
                     extra_kwargs["quantization_config"] = quantization_config
 
                 self.model = (
-                    load_local(settings.model, settings.device_map)
+                    load_local(settings.model, cast(str, settings.device_map))
                     if self.official_qwen4
                     else get_model_class(settings.model).from_pretrained(
                         settings.model,
@@ -374,13 +374,14 @@ class Model:
             for module in self.model.modules():
                 if not isinstance(module, LoraLinear):
                     continue
-                a = module.lora_A["default"].weight
-                b = module.lora_B["default"].weight
+                lora: Any = module
+                a = lora.lora_A["default"].weight
+                b = lora.lora_B["default"].weight
                 if not bool(b.any()):
                     continue
-                base = module.get_base_layer().weight
+                base = lora.get_base_layer().weight
                 saved.append((base, base.data.clone()))
-                delta = (b.float() @ a.float()) * module.scaling["default"]
+                delta = (b.float() @ a.float()) * lora.scaling["default"]
                 base.data.copy_((base.data.float() + delta).to(base.dtype))
                 a.zero_()
                 b.zero_()
@@ -534,7 +535,7 @@ class Model:
         from .qwen4 import load_local
 
         self.model = (
-            load_local(self.settings.model, self.settings.device_map)
+            load_local(self.settings.model, cast(str, self.settings.device_map))
             if self.official_qwen4
             else get_model_class(self.settings.model).from_pretrained(
                 self.settings.model,
@@ -625,7 +626,7 @@ class Model:
 
         # Official Qwen4 fused experts are exposed as view-backed Linear writers.
         with suppress(AttributeError):
-            for writer in layer.mlp.experts.writers:
+            for writer in layer.mlp.experts.writers:  # ty: ignore[not-iterable, unresolved-attribute]
                 try_add("mlp.down_proj", writer)
 
         # Phi-3.5-MoE (and possibly others).

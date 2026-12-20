@@ -12,6 +12,7 @@ import random
 import shutil
 import time
 from pathlib import Path
+from typing import Any
 
 import torch
 from common import load, render_prompt
@@ -71,7 +72,7 @@ for p in params:
     p.data = p.data.float()  # fp32 adapters; base stays bf16
 model.config.use_cache = False
 if a.checkpointing:
-    base = model.base_model.model
+    base: Any = model.base_model.model
     base.gradient_checkpointing_enable(
         gradient_checkpointing_kwargs={"use_reentrant": False}
     )

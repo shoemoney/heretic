@@ -378,7 +378,7 @@ class Abliteration(Modifier[Parameters]):
             self._embed_handle = install_embedding_ablation(
                 model.model, embed_direction, embed_weight
             )
-            model.embed_edit = (embed_direction.detach().cpu(), embed_weight)
+            model.embed_edit = (embed_direction.detach().cpu(), embed_weight)  # ty: ignore[unresolved-attribute]
 
         for layer_index in range(len(model.get_layers())):
             for component, modules in model.get_layer_modules(layer_index).items():
@@ -523,7 +523,7 @@ class Abliteration(Modifier[Parameters]):
         if handle is not None:
             handle.remove()
             self._embed_handle = None
-        model.embed_edit = None
+        model.embed_edit = None  # ty: ignore[unresolved-attribute]
         fast_path = model.reset_model()
         if not fast_path:
             model.apply_lora(self.lora_rank)

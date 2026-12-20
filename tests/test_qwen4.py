@@ -3,6 +3,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest.mock import Mock
 
 import torch
@@ -18,8 +19,8 @@ from heretic.qwen4 import (
 
 
 class Qwen4Tests(unittest.TestCase):
-    def experts(self):
-        experts = nn.Module()
+    def experts(self) -> Any:
+        experts: Any = nn.Module()
         experts.down_proj = nn.Parameter(torch.randn(3, 4, 2))
         experts.gate_up_proj = nn.Parameter(torch.randn(3, 4, 4))
         experts.act_fn = nn.functional.silu
@@ -46,8 +47,8 @@ class Qwen4Tests(unittest.TestCase):
                 )
         torch.testing.assert_close(experts(inputs, selected, weights), expected)
 
-    def layer(self, linear):
-        layer = nn.Module()
+    def layer(self, linear) -> Any:
+        layer: Any = nn.Module()
         attention = nn.Module()
         attention.add_module(
             "out_proj" if linear else "o_proj", nn.Linear(8, 4, bias=False)
@@ -64,8 +65,8 @@ class Qwen4Tests(unittest.TestCase):
 
     def test_discovery_selects_only_writers_on_both_layer_types(self):
         wrapper = Model.__new__(Model)
-        layers = nn.ModuleList([self.layer(True), self.layer(False)])
-        wrapper.get_layers = lambda: layers
+        layers: Any = nn.ModuleList([self.layer(True), self.layer(False)])
+        wrapper.get_layers = lambda: layers  # ty: ignore[invalid-assignment]
         for index, layer in enumerate(layers):
             modules = wrapper.get_layer_modules(index)
             self.assertEqual(len(modules["attn.o_proj"]), 1)
@@ -86,7 +87,7 @@ class Qwen4Tests(unittest.TestCase):
             ]
             keys = ["x.shard_0.weight", "x.shard_1.weight"]
             save_file(dict(zip(keys, tables)), source / "table.safetensors")
-            embedding = MappedEmbedding(
+            embedding: Any = MappedEmbedding(
                 source, dict.fromkeys(keys, "table.safetensors"), "x"
             )
             self.assertEqual(embedding.weight.numel(), 0)
@@ -100,10 +101,10 @@ class Qwen4Tests(unittest.TestCase):
             root = Path(directory)
             source, target = root / "source", root / "output"
             source.mkdir()
-            model = nn.Module()
+            model: Any = nn.Module()
             model.model = nn.Module()
             model.model.layers = nn.ModuleList([self.layer(True)])
-            layer = model.model.layers[0]
+            layer: Any = model.model.layers[0]
             prefix = "model.language_model.layers.0."
             protected = [
                 "model.visual.weight",

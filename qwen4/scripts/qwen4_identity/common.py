@@ -2,6 +2,7 @@
 
 import sys
 from pathlib import Path
+from typing import Any
 
 import torch
 from transformers import AutoTokenizer
@@ -10,7 +11,7 @@ from heretic.qwen4 import load_local
 
 
 def load(model_dir, device="cuda"):
-    tok = AutoTokenizer.from_pretrained(
+    tok: Any = AutoTokenizer.from_pretrained(
         str(Path(model_dir) / "tokenizer-compat"), trust_remote_code=False
     )
     tok.padding_side = "left"

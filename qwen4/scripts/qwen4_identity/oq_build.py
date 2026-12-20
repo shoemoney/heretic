@@ -9,8 +9,8 @@ overridden for this one build."""
 
 import sys
 
-from mlx_lm.tokenizer_utils import load as L
-from omlx import oq
+from mlx_lm.tokenizer_utils import load as L  # ty: ignore[unresolved-import]
+from omlx import oq  # ty: ignore[unresolved-import]
 
 src, dst, level = sys.argv[1], sys.argv[2], int(sys.argv[3])
 if "--ngram-bits" in sys.argv:

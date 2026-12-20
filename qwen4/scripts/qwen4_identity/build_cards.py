@@ -99,9 +99,9 @@ def main():
             ).replace("  - mlx\n", "  - bf16\n")
         title_old = re.search(
             r"^# ShoeMoney Qwen4-35B-A3B · .*$", head, re.MULTILINE
-        ).group(0)
+        ).group(0)  # ty: ignore[unresolved-attribute]
         head = head.replace(title_old, f"# ShoeMoney Qwen4-35B-A3B · {LABEL[key]}")
-        tag_old = re.search(r"^\*\*.*\*\*$", head, re.MULTILINE).group(0)
+        tag_old = re.search(r"^\*\*.*\*\*$", head, re.MULTILINE).group(0)  # ty: ignore[unresolved-attribute]
         tagline = {
             "bf16": "**Qwen4 with less reflexive refusal and its native draft head intact. The full-precision master.**",
             "gguf": "**Qwen4 with less reflexive refusal and its native draft head intact, in seven GGUF sizes.**",

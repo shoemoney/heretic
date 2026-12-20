@@ -885,7 +885,7 @@ def run():
                     else (
                         study.trials[settings.trial_number]
                         if settings.trial_number is not None
-                        else sorted_trials[settings.trial_index]
+                        else sorted_trials[cast(int, settings.trial_index)]
                     ),
                     questionary.select(
                         "Which trial do you want to use?",

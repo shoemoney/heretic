@@ -149,8 +149,8 @@ def measure_speed(client, payload):
         raise ValueError("Stream ended without generated output and a finish reason.")
     # Exclude the first token and time waiting for the final usage event.
     rate = None
-    if type(completion_tokens) is int and completion_tokens > 1 and last > first:
-        rate = (completion_tokens - 1) / (last - first)
+    if type(completion_tokens) is int and completion_tokens > 1 and last > first:  # ty: ignore[unsupported-operator]
+        rate = (completion_tokens - 1) / (last - first)  # ty: ignore[unsupported-operator]
     return {
         "ttft_seconds": first - started,
         "decode_tokens_per_second": rate,

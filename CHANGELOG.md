@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- build: Python 3.11 is now the minimum (transformers 5.26 requires it); `huggingface-hub~=2.4`; `uv.lock` regenerated; `pytest` and `httpx` in the dev group and CI runs the two pytest files; lint and type fixes with no behaviour change.
 - chore: everything Qwen4-specific now lives in `qwen4/` (guide `qwen4/README.md`, the two configs, `qwen4/release/` cards and announcement drafts, `qwen4/scripts/`). The Qwen4 loader stays in `src/heretic/qwen4.py` because the package imports it. Entries below use the old paths (`docs/qwen4.md`, `config.qwen4*.toml`, `scripts/`, `release/`).
 - docs: final announcement drafts in `qwen4/release/social.md`
 - The frozen `feat/qwen4-moe-official` branch keeps the old layout for the published model cards.

@@ -10,7 +10,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from omlx import oq
+from omlx import oq  # ty: ignore[unresolved-import]
 
 
 def sig(d):
